@@ -1,0 +1,177 @@
+<?php
+
+$date = static fn (int $days): string => now()->addDays($days)->toDateString();
+$datetime = static fn (int $days, int $hour = 10, int $minute = 0): string => now()->addDays($days)->setTime($hour, $minute)->format('Y-m-d H:i:s');
+
+$data = require __DIR__.'/active.php';
+
+$data['invoices'] = [
+    [
+        'id' => 4001,
+        'invoicenum' => 'INV-2026-1041',
+        'date' => $date(-21),
+        'duedate' => $date(-12),
+        'subtotal' => '19.95',
+        'tax' => '0.00',
+        'credit' => '0.00',
+        'total' => '19.95',
+        'status' => 'Overdue',
+        'currencycode' => 'USD',
+    ],
+    [
+        'id' => 4002,
+        'invoicenum' => 'INV-2026-1048',
+        'date' => $date(-12),
+        'duedate' => $date(-3),
+        'subtotal' => '79.00',
+        'tax' => '0.00',
+        'credit' => '0.00',
+        'total' => '79.00',
+        'status' => 'Unpaid',
+        'currencycode' => 'USD',
+    ],
+    [
+        'id' => 4003,
+        'invoicenum' => 'INV-2026-1052',
+        'date' => $date(-1),
+        'duedate' => $date(5),
+        'subtotal' => '9.95',
+        'tax' => '0.00',
+        'credit' => '0.00',
+        'total' => '9.95',
+        'status' => 'Payment Pending',
+        'currencycode' => 'USD',
+    ],
+    [
+        'id' => 4005,
+        'invoicenum' => 'INV-2026-1030',
+        'date' => $date(-33),
+        'duedate' => $date(-26),
+        'subtotal' => '79.00',
+        'tax' => '0.00',
+        'credit' => '0.00',
+        'total' => '79.00',
+        'status' => 'Paid',
+        'currencycode' => 'USD',
+    ],
+    [
+        'id' => 4006,
+        'invoicenum' => 'INV-2026-1022',
+        'date' => $date(-47),
+        'duedate' => $date(-40),
+        'subtotal' => '39.90',
+        'tax' => '0.00',
+        'credit' => '0.00',
+        'total' => '39.90',
+        'status' => 'Paid',
+        'currencycode' => 'USD',
+    ],
+];
+
+$data['invoice_details'] = [
+    4001 => [
+        'invoiceid' => 4001,
+        'userid' => 1001,
+        'invoicenum' => 'INV-2026-1041',
+        'date' => $date(-21),
+        'duedate' => $date(-12),
+        'status' => 'Overdue',
+        'subtotal' => '19.95',
+        'credit' => '0.00',
+        'tax' => '0.00',
+        'taxrate' => '0.00',
+        'total' => '19.95',
+        'balance' => '19.95',
+        'currencycode' => 'USD',
+        'paymentmethod' => 'DemoPay',
+        'items' => [
+            ['id' => 1, 'type' => 'Hosting', 'relid' => 2001, 'description' => 'Business Hosting - Monthly', 'amount' => '19.95', 'taxed' => true],
+        ],
+    ],
+    4002 => [
+        'invoiceid' => 4002,
+        'userid' => 1001,
+        'invoicenum' => 'INV-2026-1048',
+        'date' => $date(-12),
+        'duedate' => $date(-3),
+        'status' => 'Unpaid',
+        'total' => '79.00',
+        'balance' => '79.00',
+        'currencycode' => 'USD',
+        'items' => [
+            ['id' => 2, 'type' => 'Hosting', 'relid' => 2002, 'description' => 'Starter Hosting - Annually', 'amount' => '79.00', 'taxed' => true],
+        ],
+    ],
+    4003 => [
+        'invoiceid' => 4003,
+        'userid' => 1001,
+        'invoicenum' => 'INV-2026-1052',
+        'date' => $date(-1),
+        'duedate' => $date(5),
+        'status' => 'Payment Pending',
+        'total' => '9.95',
+        'balance' => '9.95',
+        'currencycode' => 'USD',
+        'items' => [
+            ['id' => 3, 'type' => 'Hosting', 'relid' => 2003, 'description' => 'Staging Hosting - Monthly', 'amount' => '9.95', 'taxed' => true],
+        ],
+    ],
+    4005 => [
+        'invoiceid' => 4005,
+        'userid' => 1001,
+        'invoicenum' => 'INV-2026-1030',
+        'date' => $date(-33),
+        'duedate' => $date(-26),
+        'status' => 'Paid',
+        'subtotal' => '79.00',
+        'credit' => '0.00',
+        'tax' => '0.00',
+        'taxrate' => '0.00',
+        'total' => '79.00',
+        'balance' => '0.00',
+        'currencycode' => 'USD',
+        'paymentmethod' => 'DemoPay',
+        'items' => [
+            ['id' => 4, 'type' => 'Hosting', 'relid' => 2002, 'description' => 'Starter Hosting - Annually', 'amount' => '79.00', 'taxed' => true],
+        ],
+    ],
+    4006 => [
+        'invoiceid' => 4006,
+        'userid' => 1001,
+        'invoicenum' => 'INV-2026-1022',
+        'date' => $date(-47),
+        'duedate' => $date(-40),
+        'status' => 'Paid',
+        'total' => '39.90',
+        'balance' => '0.00',
+        'currencycode' => 'USD',
+        'items' => [
+            ['id' => 5, 'type' => 'Hosting', 'relid' => 2001, 'description' => 'Business Hosting - Monthly (2 cycles)', 'amount' => '39.90', 'taxed' => true],
+        ],
+    ],
+];
+
+$data['transactions'] = [
+    [
+        'id' => 5002,
+        'invoiceid' => 4005,
+        'gateway' => 'DemoPay',
+        'date' => $datetime(-26, 9, 15),
+        'description' => 'Invoice Payment - INV-2026-1030',
+        'amountin' => '79.00',
+        'fees' => '0.00',
+        'amountout' => '0.00',
+    ],
+    [
+        'id' => 5001,
+        'invoiceid' => 4006,
+        'gateway' => 'DemoPay',
+        'date' => $datetime(-40, 9, 15),
+        'description' => 'Invoice Payment - INV-2026-1022',
+        'amountin' => '39.90',
+        'fees' => '0.00',
+        'amountout' => '0.00',
+    ],
+];
+
+return $data;
