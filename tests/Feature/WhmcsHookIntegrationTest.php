@@ -8,12 +8,13 @@ use App\Models\WhmcsSyncState;
 use App\Services\WHMCS\WhmcsEventProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\FakesWhmcsHttp;
 use Tests\TestCase;
 
 class WhmcsHookIntegrationTest extends TestCase
 {
+    use FakesWhmcsHttp;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -21,14 +22,15 @@ class WhmcsHookIntegrationTest extends TestCase
         parent::setUp();
 
         config([
-            'whmcs.driver' => 'fake',
-            'whmcs.demo_scenario' => 'active',
+            'whmcs.url' => 'https://whmcs.example',
+            'whmcs.api_identifier' => 'identifier',
+            'whmcs.api_secret' => 'secret',
             'whmcs.hook_secret' => 'test-hook-secret-012345678901234567890123',
             'security.content_security_policy_enabled' => true,
         ]);
 
         Cache::flush();
-        Http::fake();
+        $this->fakeWhmcsHttp();
         Queue::fake();
     }
 
@@ -88,7 +90,5 @@ class WhmcsHookIntegrationTest extends TestCase
             'notifiable_id' => $user->id,
             'category' => 'billing',
         ]);
-
-        Http::assertNothingSent();
     }
 }

@@ -23,7 +23,6 @@ class InvoiceBillingPortalTest extends TestCase
         parent::setUp();
 
         config([
-            'whmcs.driver' => 'live',
             'whmcs.url' => self::WHMCS_URL,
             'whmcs.api_identifier' => 'identifier',
             'whmcs.api_secret' => 'secret',

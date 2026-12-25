@@ -9,10 +9,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\FakesWhmcsHttp;
 use Tests\TestCase;
 
 class StoreBillingPhaseTest extends TestCase
 {
+    use FakesWhmcsHttp;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -20,12 +22,10 @@ class StoreBillingPhaseTest extends TestCase
         parent::setUp();
 
         config([
-            'whmcs.driver' => 'fake',
-            'whmcs.demo_scenario' => 'active',
             'whmcs.url' => 'https://billing.example/whmcs',
+            'whmcs.api_identifier' => 'identifier',
+            'whmcs.api_secret' => 'secret',
         ]);
-
-        Http::fake();
     }
 
     public function test_store_cache_dtos_are_allowed_by_the_cache_serialization_policy(): void
@@ -47,6 +47,7 @@ class StoreBillingPhaseTest extends TestCase
 
     public function test_customer_can_review_whmcs_products_and_access_owned_invoice_details(): void
     {
+        $this->fakeWhmcsHttp();
         $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
 
         $this->actingAs($user)
@@ -133,15 +134,15 @@ class StoreBillingPhaseTest extends TestCase
         $this->actingAs($otherUser)
             ->get('/invoices/4001/pay')
             ->assertNotFound();
-
-        Http::assertNothingSent();
     }
 
     public function test_store_unavailable_state_returns_its_intended_service_unavailable_response(): void
     {
         $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
-        config(['whmcs.demo_scenario' => 'unavailable']);
         Cache::flush();
+        Http::fake([
+            '*' => Http::response(['result' => 'error', 'message' => 'Service unavailable'], 500),
+        ]);
 
         $this->actingAs($user)
             ->get('/store/11')

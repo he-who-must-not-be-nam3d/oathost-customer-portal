@@ -5,11 +5,12 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
+use Tests\Support\FakesWhmcsHttp;
 use Tests\TestCase;
 
 class PaymentsAndSupportPhaseTest extends TestCase
 {
+    use FakesWhmcsHttp;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -17,14 +18,14 @@ class PaymentsAndSupportPhaseTest extends TestCase
         parent::setUp();
 
         config([
-            'whmcs.driver' => 'fake',
-            'whmcs.demo_scenario' => 'active',
             'whmcs.url' => 'https://billing.example/whmcs',
-            'whmcs.support_department_ids' => [],
+            'whmcs.api_identifier' => 'identifier',
+            'whmcs.api_secret' => 'secret',
+            'whmcs.support_department_ids' => [1],
         ]);
 
         Cache::flush();
-        Http::fake();
+        $this->fakeWhmcsHttp();
     }
 
     public function test_customer_can_refresh_payment_status_and_manage_owned_tickets(): void
@@ -82,7 +83,5 @@ class PaymentsAndSupportPhaseTest extends TestCase
         $this->actingAs($otherUser)
             ->get('/support/tickets/6001')
             ->assertNotFound();
-
-        Http::assertNothingSent();
     }
 }

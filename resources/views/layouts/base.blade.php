@@ -6,6 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $title ?? config('app.name') }}</title>
+    @php($cspNonce = \Illuminate\Support\Facades\Vite::cspNonce())
+    <script @if ($cspNonce) nonce="{{ $cspNonce }}" @endif>
+        (() => {
+            let theme = 'system';
+
+            try {
+                const stored = window.localStorage.getItem('oathost.theme');
+
+                if (stored === 'light' || stored === 'dark' || stored === 'system') {
+                    theme = stored;
+                }
+            } catch (error) {}
+
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
     <link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])

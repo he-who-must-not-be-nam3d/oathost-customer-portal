@@ -46,10 +46,6 @@ class WhmcsSupportReader
         $departments = $this->mapper->supportDepartments($data);
         $allowedIds = config('whmcs.support_department_ids', []);
 
-        if ($allowedIds === [] && config('whmcs.driver') === 'fake') {
-            return $departments;
-        }
-
         if (! is_array($allowedIds) || $allowedIds === []) {
             return [];
         }

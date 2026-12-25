@@ -2,7 +2,7 @@
 
 ## WHMCS
 
-WHMCS communication lives in `app/Integrations/WHMCS` and uses the legacy External API (`includes/api.php`). `WhmcsApiContract` keeps dashboard reads and customer provisioning independent of the selected driver. `AppServiceProvider` binds it to either the live `WhmcsApi` client or `FakeWhmcsApi` static fixtures.
+WHMCS communication lives in `app/Integrations/WHMCS` and uses the legacy External API (`includes/api.php`). `WhmcsApiContract` keeps dashboard reads and customer provisioning independent of the client; `AppServiceProvider` binds it to the live `WhmcsApi` implementation.
 
 **Live actions currently used:** `AddClient`, `GetClientsDetails`, `UpdateClient`, `GetClientsProducts`, `GetClientsDomains`, `GetProducts`, `GetTLDPricing`, `GetInvoices`, `GetInvoice`, `GetOrders`, `GetTransactions`, `GetPaymentMethods`, `GetTickets`, `GetTicket`, `GetSupportDepartments`, `OpenTicket`, `AddTicketReply`, `GetTicketAttachment`, `GetAnnouncements`. Service/domain reads use the documented ID filters with the authenticated user's `clientid`. Invoice history uses `GetInvoices` scoped to `userid`, and invoice detail verifies `GetInvoice.userid`. Ticket detail verifies `GetTicket.userid` before replies or attachments are shown or mutated.
 
@@ -22,16 +22,9 @@ WHMCS communication lives in `app/Integrations/WHMCS` and uses the legacy Extern
 - The scheduled pending-event dispatcher requeues events left pending/processing after a worker interruption. Completed/ignored event metadata is retained for `WHMCS_HOOK_EVENT_RETENTION_DAYS` (default 90); failed events remain for operator review.
 - Reconciliation refreshes only the customer snapshot resources currently used by the portal. Orders are verified through `GetOrders`, while products/TLD prices are read through and cached briefly; product/TLD hooks invalidate that cache. The portal does not copy the full WHMCS catalog/order ledger into Laravel.
 
-### Fake demo driver
+### Configuration
 
-Local development defaults to `WHMCS_DRIVER=fake`; `staging`, `production` and automated tests default to `live`. The fake driver makes no HTTP requests and does not require WHMCS credentials. Explicitly selecting `fake` in production is rejected during application boot and driver resolution.
-
-```dotenv
-WHMCS_DRIVER=fake
-WHMCS_DEMO_SCENARIO=active
-```
-
-Set `WHMCS_DRIVER=live` and configure `WHMCS_URL`, `WHMCS_API_IDENTIFIER`, and `WHMCS_API_SECRET` to use WHMCS. After changing environment values, clear/rebuild Laravel's config cache and restart long-lived queue workers:
+Configure `WHMCS_URL`, `WHMCS_API_IDENTIFIER`, and `WHMCS_API_SECRET` to connect the portal to WHMCS. After changing environment values, clear/rebuild Laravel's config cache and restart long-lived queue workers:
 
 ```sh
 php artisan config:clear
@@ -39,26 +32,11 @@ php artisan config:clear
 php artisan config:cache
 ```
 
-Choose a fixture set with `WHMCS_DEMO_SCENARIO`:
-
-| Scenario | Demo coverage |
-|---|---|
-| `active` | Customer profile, active hosting, domains, overdue/unpaid/paid invoices, payments, open and closed tickets, store products/configurable options, TLD pricing and published announcements. |
-| `empty` | A provisioned customer with empty hosting, domains, invoices, payments, tickets, and announcements. |
-| `suspended` | Active services plus a suspended staging service. |
-| `billing` | Overdue, unpaid, payment-pending and paid invoices, with line items and completed payments. |
-| `renewals` | Three active domains due for renewal in 2–14 days. |
-| `tickets` | Open, answered and closed tickets; `GetTicket` includes customer/support replies. |
-| `error` | WHMCS-style API error responses, rendered through the dashboard's normal section error state. |
-| `unavailable` | Connection failure, rendered through the dashboard's normal section error state. |
-
-Fixtures are PHP data under `app/Integrations/WHMCS/Demo/fixtures`. They include service fields, invoice line items, ticket replies, store products and TLD prices. Fake ticket creates/replies are retained in the local cache for the demo session. Demo customer ID `1001` is used so the same customer fixture can drive all scenarios and local provisioning.
-
 ### Live verification
 
 1. Create a WHMCS API role with the actions above and whitelist the portal's IP if applicable.
-2. Set `WHMCS_DRIVER=live` and the `WHMCS_*` values in `.env`, then clear/rebuild config cache and restart workers.
-3. Verify `/up`, live provisioning and a populated `/dashboard`. Feature tests keep the driver set to `live` by default and use `Http::fake()` for API responses.
+2. Configure the `WHMCS_*` values in `.env`, then clear/rebuild config cache and restart workers.
+3. Verify `/up`, live provisioning and a populated `/dashboard`. Feature tests use `Http::fake()` for WHMCS API responses.
 
 **Not implemented:** WHMCS hook installation/configuration on the live server, a concrete DNS provider adapter, admin area. Payments stay inside WHMCS.
 

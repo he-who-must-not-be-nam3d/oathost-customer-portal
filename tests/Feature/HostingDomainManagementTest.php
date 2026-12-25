@@ -9,12 +9,13 @@ use App\Livewire\Domains\ManageDnsRecords;
 use App\Models\User;
 use App\Models\WhmcsEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Tests\Support\FakesWhmcsHttp;
 use Tests\TestCase;
 
 class HostingDomainManagementTest extends TestCase
 {
+    use FakesWhmcsHttp;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -22,13 +23,13 @@ class HostingDomainManagementTest extends TestCase
         parent::setUp();
 
         config([
-            'whmcs.driver' => 'fake',
-            'whmcs.demo_scenario' => 'active',
             'whmcs.url' => 'https://billing.example',
+            'whmcs.api_identifier' => 'identifier',
+            'whmcs.api_secret' => 'secret',
             'dns.provider' => null,
         ]);
 
-        Http::fake();
+        $this->fakeWhmcsHttp();
     }
 
     public function test_customer_can_view_only_their_hosting_services_and_domains(): void
@@ -69,8 +70,6 @@ class HostingDomainManagementTest extends TestCase
             ->assertOk()
             ->assertSee('DNS provider not connected')
             ->assertSee('No DNS changes have been submitted');
-
-        Http::assertNothingSent();
     }
 
     public function test_domain_list_supports_search_filtering_summary_and_pagination(): void

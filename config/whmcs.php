@@ -5,8 +5,6 @@
 | Blade or JavaScript.
 */
 return [
-    'driver' => env('WHMCS_DRIVER', env('APP_ENV') === 'local' ? 'fake' : 'live'),
-    'demo_scenario' => env('WHMCS_DEMO_SCENARIO', 'active'),
     'url' => env('WHMCS_URL'),
     'api_identifier' => env('WHMCS_API_IDENTIFIER'),
     'api_secret' => env('WHMCS_API_SECRET'),

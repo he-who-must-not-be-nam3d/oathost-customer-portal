@@ -32,6 +32,8 @@
     </div>
 
     <div class="flex items-center gap-2 sm:gap-3">
+        <x-portal.theme-toggle />
+
         <a
             href="{{ route('notifications.index') }}"
             class="relative inline-flex h-11 w-11 items-center justify-center rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant transition-colors duration-100 ease-state hover:bg-surface-container-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

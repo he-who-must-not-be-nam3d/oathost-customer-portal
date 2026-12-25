@@ -20,7 +20,5 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="WHMCS_DRIVER" value="live"/>
-        <env name="WHMCS_DEMO_SCENARIO" value="active"/>
     </php>
 </phpunit>

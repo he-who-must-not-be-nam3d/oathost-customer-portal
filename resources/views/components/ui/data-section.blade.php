@@ -19,21 +19,6 @@
         <x-ui.button variant="secondary" size="sm" icon="refresh" wire:click="retryRefresh" class="mt-3">Try again</x-ui.button>
     </x-ui.alert>
 @else
-    @if ($status === \App\Enums\SectionStatus::Stale || $status === \App\Enums\SectionStatus::Error)
-        <x-ui.alert tone="warning" class="mb-4">
-            <p>
-                Showing saved information
-                @if ($updatedAt)
-                    from {{ $updatedAt->diffForHumans() }}
-                @endif
-            </p>
-            @if ($error)
-                <p class="mt-1">{{ $error }}</p>
-                <x-ui.button variant="secondary" size="sm" icon="refresh" wire:click="retryRefresh" class="mt-2">Try again</x-ui.button>
-            @endif
-        </x-ui.alert>
-    @endif
-
     @if ($empty)
         <x-ui.empty-state :title="$emptyTitle" :description="$emptyDescription" />
     @else

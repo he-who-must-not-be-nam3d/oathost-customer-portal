@@ -8,12 +8,13 @@ use App\Notifications\PortalAccountNotification;
 use App\Services\Notifications\PortalNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Tests\Support\FakesWhmcsHttp;
 use Tests\TestCase;
 
 class NotificationsAndAccountSettingsTest extends TestCase
 {
+    use FakesWhmcsHttp;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -21,13 +22,13 @@ class NotificationsAndAccountSettingsTest extends TestCase
         parent::setUp();
 
         config([
-            'whmcs.driver' => 'fake',
-            'whmcs.demo_scenario' => 'active',
             'whmcs.url' => 'https://billing.example/whmcs',
+            'whmcs.api_identifier' => 'identifier',
+            'whmcs.api_secret' => 'secret',
             'notifications.email_enabled' => true,
         ]);
 
-        Http::fake();
+        $this->fakeWhmcsHttp();
         Mail::fake();
     }
 
@@ -143,7 +144,5 @@ class NotificationsAndAccountSettingsTest extends TestCase
         $this->assertSame('alexandra@example.test', $user->email);
         $this->assertNull($user->pending_email);
         $this->assertNotNull($user->email_verified_at);
-
-        Http::assertNothingSent();
     }
 }

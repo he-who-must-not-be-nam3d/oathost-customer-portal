@@ -116,6 +116,10 @@ class DesignSystemComponentsTest extends TestCase
         $this->blade('<x-ui.modal name="confirm" title="Confirm">Are you sure?</x-ui.modal>')
             ->assertSee('open-modal.window', false)
             ->assertSee('aria-modal="true"', false);
+
+        $this->blade('<x-ui.data-section :status="\App\Enums\SectionStatus::Stale" :updated-at="now()->subMinutes(5)"><p>Saved body</p></x-ui.data-section>')
+            ->assertSee('Saved body')
+            ->assertDontSee('Showing saved information');
     }
 
     public function test_table_and_pagination_components_render(): void
@@ -266,6 +270,12 @@ BLADE)
             ->assertSee('Billing')
             ->assertSee('Alex Customer')
             ->assertSee('Acme Hosting')
+            ->assertSee('Change color theme')
+            ->assertSee('role="menuitemradio"', false)
+            ->assertSee('Light')
+            ->assertSee('Dark')
+            ->assertSee('System')
+            ->assertSee('oathost.theme', false)
             ->assertSee('id="main-content"', false)
             ->assertSee('Page body');
     }
