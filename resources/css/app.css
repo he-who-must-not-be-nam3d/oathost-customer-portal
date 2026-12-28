@@ -3,3 +3,47 @@
 
 @source '../views';
 @source '../../app/Livewire';
+
+/* Oathost loading animation */
+.oathost-loader-hole-card {
+    --oathost-loader-hole: var(--color-surface-container-lowest);
+}
+
+.oathost-loader-hole-surface {
+    --oathost-loader-hole: var(--color-surface);
+}
+
+.oathost-loader-hole-surface-low {
+    --oathost-loader-hole: var(--color-surface-container-low);
+}
+
+.oathost-loader-hole-primary {
+    --oathost-loader-hole: var(--color-primary);
+}
+
+.oathost-loader-hole-error {
+    --oathost-loader-hole: var(--color-error);
+}
+
+.oathost-loader-hole-transparent {
+    --oathost-loader-hole: transparent;
+}
+
+.oathost-button .oathost-button__loading {
+    display: none;
+}
+
+.oathost-button[data-loading="true"] .oathost-button__idle,
+.oathost-button.is-loading .oathost-button__idle {
+    visibility: hidden;
+}
+
+.oathost-button[data-loading="true"] .oathost-button__loading,
+.oathost-button.is-loading .oathost-button__loading {
+    display: inline-flex;
+}
+
+.oathost-button[data-loading="true"]:disabled,
+.oathost-button.is-loading:disabled {
+    cursor: progress;
+}

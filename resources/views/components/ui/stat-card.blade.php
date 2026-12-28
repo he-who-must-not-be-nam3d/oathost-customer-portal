@@ -4,6 +4,7 @@
     'hint' => null,
     'icon' => null,
     'tone' => 'primary',
+    'loading' => false,
 ])
 
 @php
@@ -25,11 +26,18 @@
         </span>
     @endif
 
-    <div class="min-w-0">
+    <div class="min-w-0 flex-1">
         <p class="font-label text-label-md text-on-surface-variant">{{ $label }}</p>
-        <p class="mt-1 font-headline text-headline-md tabular-nums text-on-surface">{{ $value }}</p>
-        @if ($hint)
-            <p class="mt-0.5 text-body-sm text-on-surface-variant">{{ $hint }}</p>
-        @endif
+        <div class="relative mt-1 min-h-10">
+            <div class="{{ $loading ? 'invisible' : '' }}">
+                <p class="font-headline text-headline-md tabular-nums text-on-surface">{{ $value }}</p>
+                @if ($hint)
+                    <p class="mt-0.5 text-body-sm text-on-surface-variant">{{ $hint }}</p>
+                @endif
+            </div>
+            @if ($loading)
+                <x-ui.loading.overlay class="rounded-md" size="sm" :label="'Loading '.$label" />
+            @endif
+        </div>
     </div>
 </div>

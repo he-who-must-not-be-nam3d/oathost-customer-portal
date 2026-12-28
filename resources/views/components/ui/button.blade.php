@@ -6,6 +6,8 @@
     'icon' => null,
     'iconPosition' => 'left',
     'iconSize' => 18,
+    'loadingLabel' => null,
+    'loadingTarget' => null,
 ])
 
 @php
@@ -27,6 +29,16 @@
     if ($href === null) {
         $classes .= ' disabled:cursor-not-allowed';
     }
+
+    $loadingLabel = $loadingLabel ?? null;
+    $isButton = $href === null;
+    $showLoading = $isButton && ($type === 'submit' || $loadingTarget !== null || $loadingLabel !== null);
+    $gapClass = $size === 'sm' ? 'gap-1.5' : 'gap-2';
+    $hole = match ($variant) {
+        'primary' => 'primary',
+        'danger' => 'error',
+        default => 'card',
+    };
 @endphp
 
 @if ($href)
@@ -40,13 +52,39 @@
         @endif
     </a>
 @else
-    <button type="{{ $type }}" {{ $attributes->merge(['class' => $classes]) }}>
-        @if ($icon && $iconPosition !== 'right')
-            <x-ui.icon :name="$icon" :size="$iconSize" />
+    <button
+        type="{{ $type }}"
+        @if ($showLoading)
+            @if ($loadingTarget)
+                wire:loading.class="is-loading"
+                wire:loading.attr="disabled"
+                wire:target="{{ $loadingTarget }}"
+            @endif
         @endif
-        {{ $slot }}
-        @if ($icon && $iconPosition === 'right')
-            <x-ui.icon :name="$icon" :size="$iconSize" />
+        {{ $attributes->merge(['class' => $classes.($showLoading ? ' oathost-button relative' : '')]) }}
+    >
+        @if ($showLoading)
+            <span class="oathost-button__idle inline-flex items-center justify-center {{ $gapClass }}">
+                @if ($icon && $iconPosition !== 'right')
+                    <x-ui.icon :name="$icon" :size="$iconSize" />
+                @endif
+                {{ $slot }}
+                @if ($icon && $iconPosition === 'right')
+                    <x-ui.icon :name="$icon" :size="$iconSize" />
+                @endif
+            </span>
+            <span class="oathost-button__loading absolute inset-0 items-center justify-center {{ $gapClass }}">
+                <x-ui.loading.oathost size="xs" :hole="$hole" decorative />
+                <span class="sr-only">{{ $loadingLabel ?: 'Loading' }}</span>
+            </span>
+        @else
+            @if ($icon && $iconPosition !== 'right')
+                <x-ui.icon :name="$icon" :size="$iconSize" />
+            @endif
+            {{ $slot }}
+            @if ($icon && $iconPosition === 'right')
+                <x-ui.icon :name="$icon" :size="$iconSize" />
+            @endif
         @endif
     </button>
 @endif

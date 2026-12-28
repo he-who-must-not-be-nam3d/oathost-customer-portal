@@ -13,6 +13,8 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DomainController;
 use App\Http\Controllers\HostingServiceController;
@@ -21,6 +23,8 @@ use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentInitiationController;
+use App\Http\Controllers\PaymentReturnController;
 use App\Http\Controllers\ProvisioningRetryController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SessionController;
@@ -101,18 +105,34 @@ Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(functi
     Route::get('/domains/{domain}/dns', [DomainController::class, 'dns'])
         ->whereNumber('domain')
         ->name('domains.dns');
+    Route::post('/domains/{domain}/nameservers', [DomainController::class, 'updateNameservers'])
+        ->whereNumber('domain')
+        ->middleware('throttle:10,1')
+        ->name('domains.nameservers.update');
+    Route::post('/domains/{domain}/renewal', [DomainController::class, 'updateRenewal'])
+        ->whereNumber('domain')
+        ->middleware('throttle:10,1')
+        ->name('domains.renewal.update');
     Route::get('/domains/{domain}', [DomainController::class, 'show'])
         ->whereNumber('domain')
         ->name('domains.show');
 
     Route::get('/store', [StoreController::class, 'index'])->middleware('throttle:60,1')->name('store.index');
-    Route::post('/store/{product}/review', [StoreController::class, 'review'])
-        ->middleware('throttle:10,1')
-        ->whereNumber('product')
-        ->name('store.review');
     Route::get('/store/{product}', [StoreController::class, 'show'])->middleware('throttle:60,1')
         ->whereNumber('product')
         ->name('store.show');
+
+    Route::get('/cart', [CartController::class, 'index'])->middleware('throttle:60,1')->name('cart.index');
+    Route::post('/cart/{product}', [CartController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->whereNumber('product')
+        ->name('cart.store');
+    Route::delete('/cart/{line}', [CartController::class, 'destroy'])
+        ->middleware('throttle:20,1')
+        ->where('line', '[A-Za-z0-9-]+')
+        ->name('cart.destroy');
+    Route::get('/checkout', [CheckoutController::class, 'show'])->middleware('throttle:30,1')->name('checkout.show');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:6,1')->name('checkout.store');
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->middleware('throttle:15,1')->name('billing.invoices.index');
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])
@@ -127,6 +147,10 @@ Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(functi
         ->middleware('throttle:30,1')
         ->whereNumber('invoice')
         ->name('billing.invoices.pay');
+    Route::post('/invoices/{invoice}/pay', PaymentInitiationController::class)
+        ->middleware('throttle:6,1')
+        ->whereNumber('invoice')
+        ->name('billing.invoices.pay.initiate');
 
     Route::get('/payments', [PaymentController::class, 'index'])
         ->middleware('throttle:30,1')
@@ -134,6 +158,22 @@ Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(functi
     Route::post('/payments/refresh', [PaymentController::class, 'refresh'])
         ->middleware('throttle:10,1')
         ->name('payments.refresh');
+
+    $returnPath = trim((string) config('payments.return_path', '/payments/return'), '/') ?: 'payments/return';
+    $cancelPath = trim((string) config('payments.cancel_path', '/payments/cancel'), '/') ?: 'payments/cancel';
+
+    Route::get('/'.$returnPath.'/{invoice}', [PaymentReturnController::class, 'returned'])
+        ->middleware('throttle:30,1')
+        ->whereNumber('invoice')
+        ->name('payments.return');
+    Route::get('/'.$cancelPath.'/{invoice}', [PaymentReturnController::class, 'cancelled'])
+        ->middleware('throttle:30,1')
+        ->whereNumber('invoice')
+        ->name('payments.cancel');
+    Route::get('/payments/pending/{invoice}', [PaymentReturnController::class, 'pending'])
+        ->middleware('throttle:30,1')
+        ->whereNumber('invoice')
+        ->name('payments.pending');
 
     Route::get('/support/tickets', [SupportTicketController::class, 'index'])
         ->middleware('throttle:30,1')
@@ -152,6 +192,10 @@ Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(functi
         ->whereNumber('ticket')
         ->middleware('throttle:6,1')
         ->name('support.tickets.replies.store');
+    Route::post('/support/tickets/{ticket}/close', [SupportTicketController::class, 'closeTicket'])
+        ->whereNumber('ticket')
+        ->middleware('throttle:6,1')
+        ->name('support.tickets.close');
     Route::get('/support/tickets/{ticket}', [SupportTicketController::class, 'show'])
         ->whereNumber('ticket')
         ->middleware('throttle:30,1')

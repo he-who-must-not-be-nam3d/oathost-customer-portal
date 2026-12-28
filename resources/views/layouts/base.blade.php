@@ -14,7 +14,7 @@
             try {
                 const stored = window.localStorage.getItem('oathost.theme');
 
-                if (stored === 'light' || stored === 'dark' || stored === 'system') {
+                if (stored === 'light' || stored === 'dark') {
                     theme = stored;
                 }
             } catch (error) {}
@@ -29,6 +29,7 @@
 </head>
 <body class="min-h-screen bg-surface font-body text-on-surface antialiased">
     {{ $slot }}
+    <x-ui.loading.page-overlay />
     @livewireScripts
 </body>
 </html>

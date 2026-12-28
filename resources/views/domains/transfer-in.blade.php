@@ -1,7 +1,7 @@
 <x-layouts::portal title="Transfer a domain to Oathost">
     <x-ui.page-header
         title="Transfer a domain to Oathost"
-        description="Check whether WHMCS has transfer pricing configured for an extension, then continue through the existing secure checkout flow."
+        description="Check whether transfer pricing is available for an extension, then continue through the store."
         :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Domains', 'url' => route('domains.index')], ['label' => 'Transfer in']]"
     >
         <x-slot:actions>
@@ -10,12 +10,12 @@
     </x-ui.page-header>
 
     @if ($loadError)
-        <x-ui.alert tone="danger">Transfer pricing could not be loaded from WHMCS. Try again later; no transfer eligibility has been confirmed.</x-ui.alert>
+        <x-ui.alert tone="danger">Transfer pricing could not be loaded. Try again later; no transfer eligibility has been confirmed.</x-ui.alert>
     @endif
 
     <div class="grid gap-4 xl:grid-cols-3">
         <div class="flex flex-col gap-4 xl:col-span-2">
-            <x-ui.card title="Check transfer support" description="This check verifies TLD pricing only. WHMCS confirms domain-level eligibility during checkout.">
+            <x-ui.card title="Check transfer support" description="This check verifies extension pricing only. Domain-level eligibility is confirmed when the order is processed.">
                 <form method="GET" action="{{ route('domains.transfer-in') }}" class="flex flex-col gap-4 sm:flex-row sm:items-end">
                     <x-form.input
                         name="domain"
@@ -33,7 +33,7 @@
                 @if ($domainName !== '')
                     @if ($matchingTld?->canTransfer())
                         <x-ui.alert tone="success" class="mt-4">
-                            WHMCS has transfer pricing configured for {{ $matchingTld->tld }}. This does not confirm that {{ $domainName }} is eligible; final eligibility is checked by WHMCS.
+                            Transfer pricing is available for {{ $matchingTld->tld }}. This does not confirm that {{ $domainName }} is eligible; final eligibility is confirmed when the order is processed.
                         </x-ui.alert>
                         <div class="mt-4">
                             <h3 class="font-label text-title-sm text-on-surface">Transfer pricing for {{ $matchingTld->tld }}</h3>
@@ -56,29 +56,29 @@
                         </div>
                     @else
                         <x-ui.alert tone="warning" class="mt-4">
-                            WHMCS did not return a transfer price for the extension in {{ $domainName }}. Transfer support may be unavailable for this TLD.
+                            No transfer price is available for the extension in {{ $domainName }}. Transfer support may be unavailable for this TLD.
                         </x-ui.alert>
                     @endif
                 @endif
             </x-ui.card>
 
             <x-ui.card title="Transfer authorization code" description="EPP / Auth codes are sensitive credentials.">
-                <x-ui.alert tone="info">The portal does not collect, store or display an authorization code. WHMCS checkout or the registrar will request the code only if the selected TLD requires it.</x-ui.alert>
+                <x-ui.alert tone="info">The portal does not collect, store or display an authorization code. The transfer order or registrar will request a code only if the selected TLD requires it.</x-ui.alert>
                 <ul class="mt-4 flex flex-col gap-2 text-body-sm text-on-surface-variant">
                     <li class="flex gap-2"><x-ui.icon name="check_circle" :size="16" class="mt-0.5 shrink-0 text-success" />Confirm the current registrar permits transfer and the domain is unlocked when required.</li>
-                    <li class="flex gap-2"><x-ui.icon name="check_circle" :size="16" class="mt-0.5 shrink-0 text-success" />Follow TLD-specific eligibility and registration-age rules in the WHMCS checkout.</li>
+                    <li class="flex gap-2"><x-ui.icon name="check_circle" :size="16" class="mt-0.5 shrink-0 text-success" />Follow TLD-specific eligibility and registration-age rules when ordering a transfer.</li>
                     <li class="flex gap-2"><x-ui.icon name="check_circle" :size="16" class="mt-0.5 shrink-0 text-success" />Complete payment and approve any confirmation email from the losing registrar.</li>
                 </ul>
             </x-ui.card>
         </div>
 
         <div class="flex flex-col gap-4">
-            <x-ui.card title="Continue to WHMCS" description="Choose a product to start its supported domain-transfer checkout.">
-                <p class="text-body-sm text-on-surface-variant">WHMCS confirms the final price, eligibility, available renewal term and authorization-code requirements before you place an order.</p>
+            <x-ui.card title="Continue to the store" description="Choose a product to start a domain-transfer order.">
+                <p class="text-body-sm text-on-surface-variant">The final price, eligibility, available renewal term and authorization-code requirements are confirmed before your order is placed.</p>
                 <x-ui.button href="{{ route('store.index') }}" icon="arrow_forward" icon-position="right" class="mt-4">Choose a product</x-ui.button>
             </x-ui.card>
 
-            <x-ui.card title="Transfer-supported extensions" description="Extensions with a transfer price returned by WHMCS.">
+            <x-ui.card title="Transfer-supported extensions" description="Extensions with transfer pricing available.">
                 @if ($transferableTlds->isNotEmpty())
                     <div class="flex flex-wrap gap-2">
                         @foreach ($transferableTlds as $tld)

@@ -280,6 +280,16 @@ trait FakesWhmcsHttp
             ],
         ];
 
+        $orders = [
+            [
+                'id' => 7001,
+                'userid' => 1001,
+                'status' => 'Pending',
+                'invoiceid' => 4007,
+                'date' => $datetime(0, 9, 30),
+            ],
+        ];
+
         $transactions = [
             [
                 'id' => 5002,
@@ -765,7 +775,109 @@ trait FakesWhmcsHttp
             return ['result' => 'success'];
         };
 
-        Http::fake(function (Request $request) use ($customer, $products, $domains, $transactions, $announcements, $list, $filterRecords, $productsResponse, $tldResponse, $invoicesResponse, $invoiceResponse, $ticketsResponse, $ticketResponse, $openTicketResponse, $replyTicketResponse): PromiseInterface {
+        $addOrderResponse = static function (array $parameters) use ($customer): array {
+            if ((int) ($parameters['clientid'] ?? 0) !== $customer['id']) {
+                return ['result' => 'error', 'message' => 'Client ID not found'];
+            }
+
+            if (trim((string) ($parameters['paymentmethod'] ?? '')) === '') {
+                return ['result' => 'error', 'message' => 'Payment method is required'];
+            }
+
+            $pids = $parameters['pid'] ?? [];
+            $cycles = $parameters['billingcycle'] ?? [];
+
+            if (! is_array($pids) || $pids === [] || ! is_array($cycles) || count($pids) !== count($cycles)) {
+                return ['result' => 'error', 'message' => 'Invalid order items'];
+            }
+
+            return ['result' => 'success', 'orderid' => 7001, 'invoiceid' => 4007];
+        };
+
+        $acceptOrderResponse = static function (array $parameters): array {
+            if ((int) ($parameters['orderid'] ?? 0) <= 0) {
+                return ['result' => 'error', 'message' => 'Order ID not found'];
+            }
+
+            return ['result' => 'success'];
+        };
+
+        $updateTicketResponse = static function (array $parameters) use (&$tickets, &$ticketDetails): array {
+            $ticketId = (int) ($parameters['ticketid'] ?? 0);
+
+            if (! isset($ticketDetails[$ticketId])) {
+                return ['result' => 'error', 'message' => 'Ticket Not Found'];
+            }
+
+            if (isset($parameters['status'])) {
+                $ticketDetails[$ticketId]['status'] = (string) $parameters['status'];
+
+                foreach ($tickets as &$summary) {
+                    if ((int) ($summary['id'] ?? 0) === $ticketId) {
+                        $summary['status'] = (string) $parameters['status'];
+                    }
+                }
+                unset($summary);
+            }
+
+            return ['result' => 'success'];
+        };
+
+        $domainNameserversResponse = static function (array $parameters) use (&$domains): array {
+            $domainId = (int) ($parameters['domainid'] ?? 0);
+            $index = null;
+
+            foreach ($domains as $i => $domain) {
+                if ((int) ($domain['id'] ?? 0) === $domainId) {
+                    $index = $i;
+                    break;
+                }
+            }
+
+            if ($index === null) {
+                return ['result' => 'error', 'message' => 'Domain Not Found'];
+            }
+
+            if (trim((string) ($parameters['ns1'] ?? '')) === '' || trim((string) ($parameters['ns2'] ?? '')) === '') {
+                return ['result' => 'error', 'message' => 'Nameserver 1 and 2 are required'];
+            }
+
+            for ($i = 1; $i <= 5; $i++) {
+                $key = 'ns'.$i;
+
+                if (isset($parameters[$key]) && trim((string) $parameters[$key]) !== '') {
+                    $domains[$index][$key] = strtolower(trim((string) $parameters[$key]));
+                } else {
+                    unset($domains[$index][$key]);
+                }
+            }
+
+            return ['result' => 'success'];
+        };
+
+        $updateDomainResponse = static function (array $parameters) use (&$domains): array {
+            $domainId = (int) ($parameters['domainid'] ?? 0);
+            $index = null;
+
+            foreach ($domains as $i => $domain) {
+                if ((int) ($domain['id'] ?? 0) === $domainId) {
+                    $index = $i;
+                    break;
+                }
+            }
+
+            if ($index === null) {
+                return ['result' => 'error', 'message' => 'Domain Not Found'];
+            }
+
+            if (array_key_exists('donotrenew', $parameters)) {
+                $domains[$index]['donotrenew'] = filter_var($parameters['donotrenew'], FILTER_VALIDATE_BOOLEAN);
+            }
+
+            return ['result' => 'success'];
+        };
+
+        Http::fake(function (Request $request) use ($customer, $products, &$domains, $orders, $transactions, $announcements, $list, $filterRecords, $productsResponse, $tldResponse, $invoicesResponse, $invoiceResponse, $ticketsResponse, $ticketResponse, $openTicketResponse, $replyTicketResponse, $addOrderResponse, $acceptOrderResponse, $updateTicketResponse, $domainNameserversResponse, $updateDomainResponse): PromiseInterface {
             $parameters = $request->data();
             $action = (string) ($parameters['action'] ?? '');
 
@@ -791,7 +903,7 @@ trait FakesWhmcsHttp
                 'GetTLDPricing' => $tldResponse($parameters),
                 'GetInvoices' => $invoicesResponse($parameters),
                 'GetInvoice' => $invoiceResponse($parameters),
-                'GetOrders' => ['result' => 'success', 'totalresults' => 0, 'orders' => ['order' => []]],
+                'GetOrders' => $list('orders', 'order', $filterRecords($orders, $parameters, 'id')),
                 'GetTransactions' => $list(
                     'transactions',
                     'transaction',
@@ -819,6 +931,11 @@ trait FakesWhmcsHttp
                 ],
                 'OpenTicket' => $openTicketResponse($parameters),
                 'AddTicketReply' => $replyTicketResponse($parameters),
+                'UpdateTicket' => $updateTicketResponse($parameters),
+                'AddOrder' => $addOrderResponse($parameters),
+                'AcceptOrder' => $acceptOrderResponse($parameters),
+                'DomainUpdateNameservers' => $domainNameserversResponse($parameters),
+                'UpdateClientDomain' => $updateDomainResponse($parameters),
                 'GetAnnouncements' => $list(
                     'announcements',
                     'announcement',

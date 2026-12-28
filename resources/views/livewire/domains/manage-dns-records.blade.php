@@ -14,35 +14,47 @@
             icon="dns"
         />
     @else
-        <x-ui.table>
-            <x-ui.table.head>
-                <x-ui.table.row>
-                    <x-ui.table.heading>Type</x-ui.table.heading>
-                    <x-ui.table.heading>Host</x-ui.table.heading>
-                    <x-ui.table.heading>Value</x-ui.table.heading>
-                    <x-ui.table.heading>TTL</x-ui.table.heading>
-                    <x-ui.table.heading>Priority</x-ui.table.heading>
-                    <x-ui.table.heading align="right"><span class="sr-only">Actions</span></x-ui.table.heading>
-                </x-ui.table.row>
-            </x-ui.table.head>
-            <x-ui.table.body>
-                @forelse ($records as $record)
+        <div class="relative">
+            <x-ui.table>
+                <x-ui.table.head>
                     <x-ui.table.row>
-                        <x-ui.table.cell nowrap><x-ui.badge tone="blue">{{ $record['type'] }}</x-ui.badge></x-ui.table.cell>
-                        <x-ui.table.cell nowrap class="font-mono text-mono-md">{{ $record['name'] }}</x-ui.table.cell>
-                        <x-ui.table.cell class="min-w-56 max-w-xs break-all font-mono text-mono-md">{{ $record['content'] }}</x-ui.table.cell>
-                        <x-ui.table.cell nowrap>{{ $record['ttl'] }}</x-ui.table.cell>
-                        <x-ui.table.cell nowrap>{{ $record['priority'] ?? '—' }}</x-ui.table.cell>
-                        <x-ui.table.cell nowrap class="text-right">
-                            <x-ui.button type="button" variant="ghost" size="sm" wire:click="editRecord('{{ $record['id'] }}')">Edit</x-ui.button>
-                            <x-ui.button type="button" variant="ghost" size="sm" class="text-error hover:bg-error-container" wire:click="confirmDelete('{{ $record['id'] }}')" x-on:click="$dispatch('open-modal', { name: 'delete-dns-record' })">Delete</x-ui.button>
-                        </x-ui.table.cell>
+                        <x-ui.table.heading>Type</x-ui.table.heading>
+                        <x-ui.table.heading>Host</x-ui.table.heading>
+                        <x-ui.table.heading>Value</x-ui.table.heading>
+                        <x-ui.table.heading>TTL</x-ui.table.heading>
+                        <x-ui.table.heading>Priority</x-ui.table.heading>
+                        <x-ui.table.heading align="right"><span class="sr-only">Actions</span></x-ui.table.heading>
                     </x-ui.table.row>
-                @empty
-                    <x-ui.table.empty :colspan="6">No DNS records were returned for this domain.</x-ui.table.empty>
-                @endforelse
-            </x-ui.table.body>
-        </x-ui.table>
+                </x-ui.table.head>
+                <x-ui.table.body>
+                    @forelse ($records as $record)
+                        <x-ui.table.row wire:key="dns-record-{{ $record['id'] }}">
+                            <x-ui.table.cell nowrap><x-ui.badge tone="blue">{{ $record['type'] }}</x-ui.badge></x-ui.table.cell>
+                            <x-ui.table.cell nowrap class="font-mono text-mono-md">{{ $record['name'] }}</x-ui.table.cell>
+                            <x-ui.table.cell class="min-w-56 max-w-xs break-all font-mono text-mono-md">{{ $record['content'] }}</x-ui.table.cell>
+                            <x-ui.table.cell nowrap>{{ $record['ttl'] }}</x-ui.table.cell>
+                            <x-ui.table.cell nowrap>{{ $record['priority'] ?? '—' }}</x-ui.table.cell>
+                            <x-ui.table.cell nowrap class="text-right">
+                                <x-ui.button type="button" variant="ghost" size="sm" wire:click="editRecord('{{ $record['id'] }}')">Edit</x-ui.button>
+                                <x-ui.button type="button" variant="ghost" size="sm" class="text-error hover:bg-error-container" wire:click="confirmDelete('{{ $record['id'] }}')" x-on:click="$dispatch('open-modal', { name: 'delete-dns-record' })">Delete</x-ui.button>
+                            </x-ui.table.cell>
+                        </x-ui.table.row>
+                    @empty
+                        <x-ui.table.empty :colspan="6">No DNS records were returned for this domain.</x-ui.table.empty>
+                    @endforelse
+                </x-ui.table.body>
+            </x-ui.table>
+
+            <x-ui.loading.overlay
+                top="top-[37px]"
+                class="rounded-b-md"
+                size="md"
+                label="Updating DNS records"
+                x-cloak
+                wire:loading.flex
+                wire:target="saveRecord, deletePendingRecord"
+            />
+        </div>
 
         <x-ui.card
             :title="$editingRecordId === null ? 'Add DNS record' : 'Edit DNS record'"
@@ -50,7 +62,7 @@
         >
             <x-slot:actions>
                 @if ($editingRecordId !== null)
-                    <x-ui.button type="button" variant="ghost" size="sm" wire:click="cancelEdit">Cancel edit</x-ui.button>
+                    <x-ui.loading.button type="button" variant="ghost" size="sm" wire:click="cancelEdit" loading-target="cancelEdit">Cancel edit</x-ui.loading.button>
                 @endif
             </x-slot:actions>
 
@@ -72,10 +84,9 @@
                 </div>
 
                 <x-form.actions align="left" class="mt-5">
-                    <x-ui.button type="submit" icon="add" wire:loading.attr="disabled">
-                        <span wire:loading.remove>{{ $editingRecordId === null ? 'Add record' : 'Save changes' }}</span>
-                        <span wire:loading>Saving&hellip;</span>
-                    </x-ui.button>
+                    <x-ui.loading.button type="submit" icon="add" loading-target="saveRecord" loading-label="Saving…">
+                        {{ $editingRecordId === null ? 'Add record' : 'Save changes' }}
+                    </x-ui.loading.button>
                 </x-form.actions>
             </form>
         </x-ui.card>
@@ -83,24 +94,30 @@
         <x-ui.modal name="delete-dns-record" title="Delete DNS record">
             <p>Delete this DNS record? This sends a delete request to the configured DNS provider and cannot be undone from the portal.</p>
 
+            @if ($errorMessage)
+                <x-ui.alert tone="warning" class="mt-3">{{ $errorMessage }}</x-ui.alert>
+            @endif
+
             <x-slot:footer>
                 <x-ui.button
                     type="button"
                     variant="secondary"
+                    wire:loading.attr="disabled"
+                    wire:target="deletePendingRecord"
                     x-on:click="$wire.cancelDelete(); $dispatch('close-modal', { name: 'delete-dns-record' })"
                 >
                     Cancel
                 </x-ui.button>
-                <x-ui.button
+                <x-ui.loading.button
                     type="button"
                     variant="danger"
                     icon="delete"
                     wire:click="deletePendingRecord"
-                    wire:loading.attr="disabled"
-                    x-on:click="$dispatch('close-modal', { name: 'delete-dns-record' })"
+                    loading-target="deletePendingRecord"
+                    loading-label="Deleting…"
                 >
                     Delete record
-                </x-ui.button>
+                </x-ui.loading.button>
             </x-slot:footer>
         </x-ui.modal>
     @endif

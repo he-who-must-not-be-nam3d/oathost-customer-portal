@@ -45,7 +45,29 @@ class StoreBillingPhaseTest extends TestCase
         $this->assertInstanceOf(TldPricing::class, $restoredTldPricing);
     }
 
-    public function test_customer_can_review_whmcs_products_and_access_owned_invoice_details(): void
+    public function test_invoice_filter_requests_return_an_async_results_fragment(): void
+    {
+        $this->fakeWhmcsHttp();
+        $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
+
+        $this->actingAs($user)
+            ->get(route('billing.invoices.index'))
+            ->assertOk()
+            ->assertDontSee('Apply filters')
+            ->assertSee('data-async-table-filter', false)
+            ->assertSee('data-async-filter-field', false);
+
+        $response = $this->actingAs($user)->getJson(route('billing.invoices.index', ['q' => 'INV-2026-1041']));
+
+        $response->assertOk()->assertJsonStructure(['html']);
+        $html = $response->json('html');
+
+        $this->assertStringContainsString('INV-2026-1041', $html);
+        $this->assertStringContainsString('Invoice', $html);
+        $this->assertStringNotContainsString('<html', $html);
+    }
+
+    public function test_customer_can_configure_cart_checkout_and_access_owned_invoice_details(): void
     {
         $this->fakeWhmcsHttp();
         $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
@@ -55,28 +77,82 @@ class StoreBillingPhaseTest extends TestCase
             ->assertOk()
             ->assertSee('Business Hosting')
             ->assertSee('$19.95 USD')
-            ->assertSee('WordPress Hosting');
+            ->assertSee('WordPress Hosting')
+            ->assertDontSee('WHMCS');
 
         $this->actingAs($user)
             ->get('/store/11')
             ->assertOk()
             ->assertSee('Backups')
             ->assertSee('Website purpose')
-            ->assertSee('Register a new domain');
+            ->assertSee('Register a new domain')
+            ->assertSee(route('cart.store', 11), false)
+            ->assertDontSee('WHMCS');
 
         $this->actingAs($user)
-            ->post('/store/11/review', [
+            ->post('/cart/11', [
                 'billing_cycle' => 'monthly',
+                'quantity' => 1,
                 'domain_option' => 'register',
-                'sld' => 'example',
-                'tld' => '.com',
+                'domain_name' => 'example.com',
+                'config_options' => [1 => '1'],
+                'custom_fields' => [8 => 'Portfolio site'],
             ])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->get('/cart')
             ->assertOk()
-            ->assertSee('Review before checkout')
+            ->assertSee('Business Hosting')
             ->assertSee('example.com')
-            ->assertSee('billing.example/whmcs/cart.php?a=add', false)
-            ->assertSee('domainoption=register', false)
-            ->assertSee('billingcycle=monthly', false);
+            ->assertSee('New registration')
+            ->assertSee('Daily')
+            ->assertSee('Portfolio site')
+            ->assertSee(route('checkout.show'), false)
+            ->assertDontSee('WHMCS');
+
+        $this->actingAs($user)
+            ->get('/checkout')
+            ->assertOk()
+            ->assertSee('Order summary')
+            ->assertSee('Business Hosting')
+            ->assertSee('example.com')
+            ->assertSee('PayPal')
+            ->assertSee('Place order')
+            ->assertDontSee('WHMCS');
+
+        $this->actingAs($user)
+            ->post('/checkout')
+            ->assertRedirect(route('billing.invoices.pay', 4007))
+            ->assertSessionHas('status');
+
+        $this->assertFalse(session()->has('portal.cart.1001'));
+
+        Http::assertSent(function ($request): bool {
+            $data = $request->data();
+
+            if (($data['action'] ?? '') !== 'AddOrder') {
+                return false;
+            }
+
+            $config = unserialize(base64_decode((string) $data['configoptions'][0]));
+            $custom = unserialize(base64_decode((string) $data['customfields'][0]));
+
+            return (int) $data['clientid'] === 1001
+                && $data['paymentmethod'] === 'paypal'
+                && $data['noemail'] === true
+                && $data['noinvoiceemail'] === true
+                && $data['pid'] === [11]
+                && $data['qty'] === [1]
+                && $data['domain'] === ['example.com']
+                && $data['billingcycle'] === ['monthly']
+                && $data['domaintype'] === ['register']
+                && $data['regperiod'] === [1]
+                && $data['eppcode'] === ['']
+                && $config === [1 => '1']
+                && $custom === [8 => 'Portfolio site'];
+        });
 
         $this->actingAs($user)
             ->get('/invoices?q=INV-2026-1041&status=Overdue')
@@ -136,6 +212,116 @@ class StoreBillingPhaseTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_cart_validates_domain_configuration_and_keeps_transfer_codes_out_of_session_input(): void
+    {
+        $this->fakeWhmcsHttp();
+        $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
+
+        $this->actingAs($user)
+            ->from('/store/11')
+            ->post('/cart/11', [
+                'billing_cycle' => 'monthly',
+                'domain_option' => 'transfer',
+                'domain_name' => 'example.com',
+                'epp_code' => '',
+            ])
+            ->assertRedirect('/store/11')
+            ->assertSessionHasErrors('epp_code');
+
+        $this->assertArrayNotHasKey('epp_code', session()->getOldInput());
+
+        $this->actingAs($user)
+            ->from('/store/11')
+            ->post('/cart/11', [
+                'billing_cycle' => 'monthly',
+                'domain_option' => 'register',
+                'domain_name' => 'example.unsupported',
+                'epp_code' => 'SECRET-EPP-CODE',
+            ])
+            ->assertRedirect('/store/11')
+            ->assertSessionHasErrors('domain_name');
+
+        $this->assertArrayNotHasKey('epp_code', session()->getOldInput());
+
+        $this->actingAs($user)
+            ->from('/store/11')
+            ->post('/cart/11', [
+                'billing_cycle' => 'monthly',
+                'quantity' => 11,
+                'domain_option' => 'none',
+            ])
+            ->assertRedirect('/store/11')
+            ->assertSessionHasErrors('quantity');
+
+        $this->actingAs($user)
+            ->from('/store/11')
+            ->post('/cart/11', [
+                'billing_cycle' => 'monthly',
+                'quantity' => 1,
+                'domain_option' => 'register',
+                'domain_name' => 'example.com',
+                'config_options' => [1 => '999'],
+            ])
+            ->assertRedirect('/store/11')
+            ->assertSessionHasErrors('config_options.1');
+
+        $this->actingAs($user)
+            ->from('/store/11')
+            ->post('/cart/11', [
+                'billing_cycle' => 'monthly',
+                'quantity' => 1,
+                'domain_option' => 'transfer',
+                'domain_name' => 'example.com',
+                'epp_code' => 'SECRET-EPP-CODE',
+                'config_options' => [1 => '2'],
+                'custom_fields' => [8 => 'Migrating an existing site'],
+            ])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->get('/cart')
+            ->assertOk()
+            ->assertSee('Transfer: example.com')
+            ->assertSee('Weekly')
+            ->assertDontSee('SECRET-EPP-CODE');
+    }
+
+    public function test_cart_revalidates_product_selection_before_placing_an_order(): void
+    {
+        $this->fakeWhmcsHttp();
+        $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
+
+        $this->actingAs($user)
+            ->withSession([
+                'portal.cart.'.$user->id => [[
+                    'line_id' => '11111111-1111-1111-1111-111111111111',
+                    'product_id' => 11,
+                    'billing_cycle' => 'monthly',
+                    'quantity' => 1,
+                    'domain_option' => 'register',
+                    'domain_name' => 'not-a-domain',
+                    'domain_type' => null,
+                    'tld' => null,
+                    'regperiod' => null,
+                    'epp_code' => null,
+                    'config_options' => [],
+                    'custom_fields' => [],
+                ]],
+            ])
+            ->get('/cart')
+            ->assertOk()
+            ->assertSee('Enter a valid domain name')
+            ->assertDontSee('Continue to checkout');
+
+        $this->actingAs($user)
+            ->post('/checkout')
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasErrors('cart');
+
+        Http::assertNotSent(fn ($request): bool => ($request->data()['action'] ?? '') === 'AddOrder');
+    }
+
     public function test_store_unavailable_state_returns_its_intended_service_unavailable_response(): void
     {
         $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
@@ -147,11 +333,11 @@ class StoreBillingPhaseTest extends TestCase
         $this->actingAs($user)
             ->get('/store/11')
             ->assertStatus(503)
-            ->assertSee('The WHMCS store is temporarily unavailable');
+            ->assertSee('The store is temporarily unavailable');
 
         $this->actingAs($user)
-            ->post('/store/11/review', ['billing_cycle' => 'monthly'])
+            ->post('/cart/11', ['billing_cycle' => 'monthly', 'domain_option' => 'none'])
             ->assertStatus(503)
-            ->assertSee('The WHMCS store is temporarily unavailable');
+            ->assertSee('The store is temporarily unavailable');
     }
 }

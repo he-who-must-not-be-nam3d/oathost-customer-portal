@@ -34,7 +34,9 @@ Keep worker timeouts below `REDIS_QUEUE_RETRY_AFTER` (default 240 seconds). WHMC
 
 ## Deployment (not yet performed)
 
-**Server:** Linux, PHP 8.3+ (FPM), Composer 2, PostgreSQL, Redis, Node (build time only), Nginx or Apache.
+For a step-by-step CyberPanel VPS runbook targeting `my.oathost.com`, see `docs/15-deploy-cyberpanel-vps.md`. The baseline requirements below remain valid.
+
+**Server:** Linux, PHP 8.3+ (FPM/OpenLiteSpeed PHP), Composer 2, PostgreSQL, Redis, Node (build time only), Nginx, Apache or OpenLiteSpeed.
 
 **PHP extensions:** ctype, curl, dom, fileinfo, filter, hash, intl, mbstring, openssl, pcntl (CLI), pdo, pdo_pgsql, redis, session, tokenizer, xml, zip.
 

@@ -1,7 +1,7 @@
 <x-layouts::portal title="Support tickets">
     <x-ui.page-header
         title="Support tickets"
-        description="Your support conversations are managed in WHMCS."
+        description="View your support conversations and replies."
         :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Support tickets']]"
     >
         <x-slot:actions>
@@ -16,7 +16,7 @@
     @if ($loadError)
         <x-ui.alert tone="danger">Your ticket list is temporarily unavailable. Please try again later.</x-ui.alert>
     @elseif (count($tickets) === 0)
-        <x-ui.empty-state title="No support tickets" description="You do not have any tickets in WHMCS yet." icon="support_agent" />
+        <x-ui.empty-state title="No support tickets" description="You do not have any support tickets yet." icon="support_agent" />
     @else
         <x-ui.table>
             <x-ui.table.head>

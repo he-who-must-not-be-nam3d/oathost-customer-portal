@@ -122,6 +122,92 @@ class DesignSystemComponentsTest extends TestCase
             ->assertDontSee('Showing saved information');
     }
 
+    public function test_oathost_loading_components_render(): void
+    {
+        $first = (string) $this->blade('<x-ui.loading.oathost label="Loading dashboard" />');
+        $second = (string) $this->blade('<x-ui.loading.oathost />');
+
+        $this->assertStringContainsString('data-oathost-loader', $first);
+        $this->assertStringContainsString('role="img"', $first);
+        $this->assertStringContainsString('aria-label="Loading dashboard"', $first);
+        $this->assertStringContainsString('images/oathost-logo.png', $first);
+        $this->assertStringContainsString('aria-hidden="true"', $second);
+
+        preg_match('/id="(oathost-[a-z0-9]+)-streak"/', $first, $firstId);
+        preg_match('/id="(oathost-[a-z0-9]+)-streak"/', $second, $secondId);
+
+        $this->assertNotEmpty($firstId[1] ?? null);
+        $this->assertNotEmpty($secondId[1] ?? null);
+        $this->assertNotSame($firstId[1], $secondId[1]);
+
+        $overlay = (string) $this->blade('<x-ui.loading.overlay label="Saving DNS changes" top="top-[37px]" class="rounded-b-md" />');
+        $this->assertStringContainsString('absolute z-20', $overlay);
+        $this->assertStringContainsString('inset-x-0 bottom-0 top-[37px]', $overlay);
+        $this->assertStringContainsString('bg-surface-container-lowest/90', $overlay);
+        $this->assertStringContainsString('rounded-b-md', $overlay);
+        $this->assertStringContainsString('data-oathost-loader', $overlay);
+        $this->assertStringContainsString('<span class="sr-only">Saving DNS changes</span>', $overlay);
+        $this->assertStringNotContainsString('<p ', $overlay);
+
+        $table = (string) $this->blade(<<<'BLADE'
+<x-ui.loading.table :headings="['Invoice', 'Status', ['label' => 'Total', 'align' => 'right']]" label="Loading invoices" />
+BLADE);
+        $this->assertStringContainsString('Invoice', $table);
+        $this->assertStringContainsString('Status', $table);
+        $this->assertStringContainsString('Total', $table);
+        $this->assertStringContainsString('text-right', $table);
+        $this->assertStringContainsString('role="status"', $table);
+        $this->assertStringContainsString('data-oathost-loader', $table);
+        $this->assertStringContainsString('<span class="sr-only">Loading invoices</span>', $table);
+        $this->assertStringNotContainsString('animate-pulse', $table);
+
+        $page = (string) $this->blade('<x-ui.loading.page label="Preparing your portal" />');
+        $this->assertStringContainsString('fixed inset-0', $page);
+        $this->assertStringContainsString('bg-surface/90', $page);
+        $this->assertStringContainsString('backdrop-blur-[2px]', $page);
+        $this->assertStringContainsString('role="status"', $page);
+        $this->assertStringContainsString('data-oathost-loader', $page);
+        $this->assertStringContainsString('<span class="sr-only">Preparing your portal</span>', $page);
+        $this->assertStringNotContainsString('<p ', $page);
+
+        $pageOverlay = (string) $this->blade('<x-ui.loading.page-overlay />');
+        $this->assertStringContainsString('oathost:page-loading.window', $pageOverlay);
+        $this->assertStringContainsString('fixed inset-0', $pageOverlay);
+        $this->assertStringContainsString('z-[100]', $pageOverlay);
+        $this->assertStringContainsString('bg-surface/90', $pageOverlay);
+        $this->assertStringContainsString('backdrop-blur-[2px]', $pageOverlay);
+        $this->assertStringContainsString('x-cloak', $pageOverlay);
+        $this->assertStringContainsString('data-oathost-loader', $pageOverlay);
+
+        $button = (string) $this->blade('<x-ui.loading.button type="submit" wire:click="save" loading-target="save" loading-label="Saving…">Save record</x-ui.loading.button>');
+        $this->assertStringContainsString('oathost-button', $button);
+        $this->assertStringContainsString('oathost-button__loading', $button);
+        $this->assertStringContainsString('wire:target="save"', $button);
+        $this->assertStringContainsString('wire:loading.class="is-loading"', $button);
+        $this->assertStringContainsString('Save record', $button);
+        $this->assertStringContainsString('<span class="sr-only">Saving…</span>', $button);
+
+        $statCard = (string) $this->blade('<x-ui.stat-card label="Services" value="3" loading />');
+        $this->assertStringContainsString('Services', $statCard);
+        $this->assertStringContainsString('invisible', $statCard);
+        $this->assertStringContainsString('data-oathost-loader', $statCard);
+        $this->assertStringContainsString('aria-live="polite"', $statCard);
+
+        $loadingTableSection = (string) $this->blade(<<<'BLADE'
+<x-ui.data-section :status="\App\Enums\SectionStatus::Loading" loading-variant="table" :loading-headings="['Domain', 'Status']" loading-label="Loading domains"><p>Body</p></x-ui.data-section>
+BLADE);
+        $this->assertStringContainsString('Domain', $loadingTableSection);
+        $this->assertStringContainsString('Status', $loadingTableSection);
+        $this->assertStringContainsString('data-oathost-loader', $loadingTableSection);
+        $this->assertStringContainsString('<span class="sr-only">Loading domains</span>', $loadingTableSection);
+        $this->assertStringNotContainsString('Body', $loadingTableSection);
+
+        $loadingCardSection = (string) $this->blade('<x-ui.data-section :status="\App\Enums\SectionStatus::Loading" loading-label="Loading summary"><p>Body</p></x-ui.data-section>');
+        $this->assertStringContainsString('data-oathost-loader', $loadingCardSection);
+        $this->assertStringContainsString('<span class="sr-only">Loading summary</span>', $loadingCardSection);
+        $this->assertStringNotContainsString('<p ', $loadingCardSection);
+    }
+
     public function test_table_and_pagination_components_render(): void
     {
         $this->blade(<<<'BLADE'
@@ -270,11 +356,17 @@ BLADE)
             ->assertSee('Billing')
             ->assertSee('Alex Customer')
             ->assertSee('Acme Hosting')
-            ->assertSee('Change color theme')
-            ->assertSee('role="menuitemradio"', false)
-            ->assertSee('Light')
-            ->assertSee('Dark')
-            ->assertSee('System')
+            ->assertSee('x-bind:aria-label', false)
+            ->assertSee('Switch to light mode', false)
+            ->assertSee('Switch to dark mode', false)
+            ->assertSee('x-show="isDark()"', false)
+            ->assertSee('x-show="! isDark()"', false)
+            ->assertSee("window.matchMedia('(prefers-color-scheme: dark)')", false)
+            ->assertSee("document.documentElement.dataset.theme || 'system'", false)
+            ->assertSee("stored === 'light' || stored === 'dark'", false)
+            ->assertDontSee('role="menuitemradio"', false)
+            ->assertDontSee('computer', false)
+            ->assertDontSee('<span class="flex-1 text-left">System</span>', false)
             ->assertSee('oathost.theme', false)
             ->assertSee('id="main-content"', false)
             ->assertSee('Page body');
@@ -289,5 +381,15 @@ BLADE)
             ->assertSee('Sign in')
             ->assertSee('Welcome back')
             ->assertSee('Form body');
+    }
+
+    public function test_brand_accepts_rectangular_image_only_logos(): void
+    {
+        $this->blade('<x-portal.brand logo="images/brand-wordmark.svg" image-only size="lg" logo-alt="Example Portal" />')
+            ->assertSee('src="'.asset('images/brand-wordmark.svg').'"', false)
+            ->assertSee('alt="Example Portal"', false)
+            ->assertSee('max-h-12 max-w-60', false)
+            ->assertDontSee('my.oathost.com')
+            ->assertDontSee('h-10 w-10', false);
     }
 }

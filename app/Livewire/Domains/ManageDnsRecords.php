@@ -118,7 +118,7 @@ class ManageDnsRecords extends Component
         }
     }
 
-    public function deleteRecord(string $recordId, WhmcsDashboardReader $reader, DnsProviderRegistry $providers): void
+    public function deleteRecord(string $recordId, WhmcsDashboardReader $reader, DnsProviderRegistry $providers): bool
     {
         $domain = $this->ownedDomain($reader);
         $provider = $providers->provider();
@@ -126,7 +126,7 @@ class ManageDnsRecords extends Component
         if ($provider === null) {
             $this->errorMessage = 'DNS record management is not connected yet.';
 
-            return;
+            return false;
         }
 
         try {
@@ -134,9 +134,13 @@ class ManageDnsRecords extends Component
             $provider->deleteRecord($domain->domainName, $record->id);
             $this->statusMessage = 'DNS record deleted.';
             $this->loadRecords($providers);
+
+            return true;
         } catch (Throwable $exception) {
             $this->logProviderFailure($exception);
             $this->errorMessage = 'The DNS provider could not delete this record. Please try again.';
+
+            return false;
         }
     }
 
@@ -157,8 +161,10 @@ class ManageDnsRecords extends Component
             return;
         }
 
-        $this->deleteRecord($this->pendingDeleteId, $reader, $providers);
-        $this->pendingDeleteId = null;
+        if ($this->deleteRecord($this->pendingDeleteId, $reader, $providers)) {
+            $this->pendingDeleteId = null;
+            $this->dispatch('close-modal', name: 'delete-dns-record');
+        }
     }
 
     public function cancelEdit(): void

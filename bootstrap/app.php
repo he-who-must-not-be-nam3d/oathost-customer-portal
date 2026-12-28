@@ -38,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['epp_code']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->expectsJson(),
         );

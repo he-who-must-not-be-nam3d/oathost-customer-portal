@@ -768,7 +768,7 @@ class WhmcsResponseMapper
     }
 
     /**
-     * @return array<int, array{name: string, type: string, required: bool, choices: array<int, string>}>
+     * @return array<int, array{id: int, name: string, type: string, required: bool, choices: array<int, array{id: int, name: string}>}>
      */
     private function productOptions(mixed $configOptions): array
     {
@@ -789,22 +789,30 @@ class WhmcsResponseMapper
                 continue;
             }
 
+            $optionId = $this->nullableInteger($option['id'] ?? null);
+
+            if ($optionId === null) {
+                continue;
+            }
+
             $choices = [];
             $rawChoices = $option['options'] ?? null;
 
             if (is_array($rawChoices)) {
                 foreach ($this->records(['options' => $rawChoices], 'options', 'option', 'GetProducts') as $choice) {
                     $choiceName = $this->text($choice['name'] ?? null);
+                    $choiceId = $this->nullableInteger($choice['id'] ?? null);
 
-                    if ($choiceName !== '') {
-                        $choices[] = $choiceName;
+                    if ($choiceName !== '' && $choiceId !== null) {
+                        $choices[] = ['id' => $choiceId, 'name' => $choiceName];
                     }
                 }
             }
 
             $mapped[] = [
+                'id' => $optionId,
                 'name' => $name,
-                'type' => $this->text($option['type'] ?? null),
+                'type' => strtolower($this->text($option['type'] ?? null)),
                 'required' => filter_var($option['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'choices' => $choices,
             ];
@@ -814,7 +822,7 @@ class WhmcsResponseMapper
     }
 
     /**
-     * @return array<int, array{name: string, description: string, required: bool}>
+     * @return array<int, array{id: int, name: string, description: string, required: bool}>
      */
     private function productCustomFields(mixed $customFields): array
     {
@@ -835,7 +843,14 @@ class WhmcsResponseMapper
                 continue;
             }
 
+            $fieldId = $this->nullableInteger($field['id'] ?? null);
+
+            if ($fieldId === null) {
+                continue;
+            }
+
             $mapped[] = [
+                'id' => $fieldId,
                 'name' => $name,
                 'description' => $this->plainText($field['description'] ?? null),
                 'required' => filter_var($field['required'] ?? false, FILTER_VALIDATE_BOOLEAN),

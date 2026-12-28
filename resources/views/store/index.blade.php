@@ -1,14 +1,14 @@
 <x-layouts::portal title="Hosting store">
     <x-ui.page-header
         title="Hosting plans"
-        description="Products and prices come from WHMCS. Checkout and order processing stay in WHMCS."
+        description="Browse hosting plans and add your selection to the cart. Taxes and final totals are confirmed when your order is placed."
         :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Hosting store', 'url' => route('store.index')], ['label' => 'Hosting plans']]"
     />
 
     @if ($loadError)
         <x-ui.alert tone="danger">The product catalog is temporarily unavailable. Please try again later.</x-ui.alert>
     @elseif (count($products) === 0)
-        <x-ui.empty-state title="No products available" description="No products were returned by the WHMCS store." icon="add_shopping_cart" />
+        <x-ui.empty-state title="No products available" description="No hosting plans are available right now." icon="add_shopping_cart" />
     @else
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             @foreach ($products as $product)
@@ -32,7 +32,7 @@
                             @endforeach
                         </ul>
                     @else
-                        <p class="mt-4 flex-1 text-body-sm text-on-warning-container">Pricing for your WHMCS billing currency ({{ $currencyCode ?: 'unknown' }}) is not available here. Check the current options in WHMCS.</p>
+                        <p class="mt-4 flex-1 text-body-sm text-on-warning-container">Pricing for your billing currency ({{ $currencyCode ?: 'unknown' }}) is not available here. Contact support if you need help with pricing.</p>
                     @endif
 
                     <x-ui.button href="{{ route('store.show', $product->id) }}" class="mt-5 w-fit" icon="arrow_forward" icon-position="right">View plan</x-ui.button>

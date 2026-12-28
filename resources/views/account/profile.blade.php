@@ -1,7 +1,7 @@
 <x-layouts::portal title="Account settings">
     <x-ui.page-header
         title="Profile and preferences"
-        description="Portal display settings are managed here. Customer billing/contact records remain in WHMCS."
+        description="Manage your portal display settings and account contact details."
         :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Account', 'url' => route('account.show')], ['label' => 'Profile and preferences']]"
     />
 
@@ -31,7 +31,7 @@
         </form>
     </x-ui.card>
 
-    <x-ui.card title="Sign-in email" description="Changing your email requires verification. For provisioned accounts, the verified change is also sent to WHMCS.">
+    <x-ui.card title="Sign-in email" description="Changing your email requires verification before it becomes active.">
         <x-ui.detail-list>
             <x-ui.detail-item label="Current email" value-class="font-label text-title-sm text-on-surface">{{ $user->email }}</x-ui.detail-item>
             <x-ui.detail-item label="Verification">
@@ -66,7 +66,7 @@
     </x-ui.card>
 
     @if ($user->isProvisioned())
-        <x-ui.card title="Customer contact details" description="These details belong to your WHMCS customer account. Updates are sent to WHMCS and mirrored in the portal only after WHMCS accepts them.">
+        <x-ui.card title="Customer contact details" description="These details are used for billing and service communications.">
             <form method="POST" action="{{ route('account.contact.update') }}" class="grid gap-4 sm:grid-cols-2">
                 @csrf
                 @method('PUT')
@@ -87,10 +87,7 @@
                     <x-ui.alert tone="danger" class="sm:col-span-2">{{ $message }}</x-ui.alert>
                 @enderror
                 <x-form.actions align="left" class="sm:col-span-2">
-                    <x-ui.button type="submit" variant="secondary" icon="sync">Update WHMCS contact details</x-ui.button>
-                    @if ($clientAreaUrl)
-                        <x-ui.button href="{{ $clientAreaUrl }}" target="_blank" rel="noopener noreferrer" variant="ghost" icon="open_in_new">Open WHMCS client area</x-ui.button>
-                    @endif
+                    <x-ui.button type="submit" variant="secondary" icon="sync">Update contact details</x-ui.button>
                 </x-form.actions>
             </form>
         </x-ui.card>

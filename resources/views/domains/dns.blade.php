@@ -1,7 +1,7 @@
 <x-layouts::portal :title="'DNS records — '.$domain->domainName">
     <x-ui.page-header
         :title="'DNS records for '.$domain->domainName"
-        description="Records are managed through the configured DNS provider and are not stored in WHMCS."
+        description="Records are managed through the configured DNS provider."
         :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Domains', 'url' => route('domains.index')], ['label' => $domain->domainName, 'url' => route('domains.show', $domain->id)], ['label' => 'DNS records']]"
     />
 

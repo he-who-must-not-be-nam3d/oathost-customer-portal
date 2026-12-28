@@ -1,0 +1,23 @@
+{
+  "schema": "1.0",
+  "type": "whmcs-addons",
+  "name": "oathost_payment_adapter",
+  "license": "proprietary",
+  "category": "finance",
+  "description": {
+    "name": "Oathost Payment Adapter",
+    "tagline": "Signed payment handoff and provider callback bridge for the Oathost customer portal.",
+    "long": "Mediates signed payment initiation and status requests from the Oathost customer portal to active WHMCS gateway modules, and routes provider callbacks directly to gateway adapter files. WHMCS remains authoritative for invoice state and payment confirmation."
+  },
+  "authors": [
+    {
+      "name": "Oathost"
+    }
+  ],
+  "keywords": [
+    "oathost",
+    "payment",
+    "adapter",
+    "portal"
+  ]
+}

@@ -20,6 +20,8 @@
         </x-slot:actions>
     </x-ui.page-header>
 
+    <x-form.error-summary />
+
     @if (! $invoice->isOutstanding())
         <x-ui.alert tone="success">This invoice does not have an outstanding balance.</x-ui.alert>
     @endif
@@ -43,7 +45,7 @@
     </div>
 
     @if ($invoice->isOutstanding())
-        <x-ui.card title="Payment options" description="Available payment methods for your account.">
+        <x-ui.card title="Payment options" description="Choose an available payment method to continue.">
             @if ($methodsError)
                 <x-ui.alert tone="warning">Payment options could not be loaded. Please try again later.</x-ui.alert>
             @elseif (count($methods) === 0)
@@ -60,16 +62,21 @@
                                     <x-ui.badge tone="green">Available</x-ui.badge>
                                 @endif
                             </div>
+                            <form method="POST" action="{{ route('billing.invoices.pay.initiate', ['invoice' => $invoice->id]) }}" class="mt-3">
+                                @csrf
+                                <input type="hidden" name="gateway" value="{{ $method->module }}">
+                                <x-ui.button type="submit" icon="arrow_forward" icon-position="right">Continue with {{ $method->displayName }}</x-ui.button>
+                            </form>
                         </li>
                     @endforeach
                 </ul>
-                <p class="mt-4 text-body-sm text-on-surface-variant">The selected payment method will be used for this invoice. This page does not collect card or bank details.</p>
+                <p class="mt-4 text-body-sm text-on-surface-variant">You may be redirected to your payment provider or shown payment instructions. This page does not collect card or bank details. Invoice status changes only after payment is confirmed.</p>
             @endif
         </x-ui.card>
     @endif
 
     <div class="flex flex-wrap gap-3">
-        <x-ui.button href="{{ route('billing.invoices.download', $invoice->id) }}" variant="secondary" icon="download">Download invoice</x-ui.button>
+        <x-ui.button href="{{ route('billing.invoices.download', $invoice->id) }}" variant="secondary" icon="download" data-no-page-loading>Download invoice</x-ui.button>
         <x-ui.button href="{{ route('payments.index') }}" variant="ghost" icon="receipt_long">Payment history</x-ui.button>
     </div>
 </x-layouts::portal>

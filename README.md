@@ -49,4 +49,4 @@ On Linux, run the `createuser`/`createdb` commands as the `postgres` user.
 
 ## Documentation
 
-`docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/DEVELOPMENT.md` (includes deployment), `docs/INTEGRATIONS.md`, `PHASE_STATUS.md`, `AGENTS.md`.
+Start with `docs/README.md` for the numbered implementation guides and the CyberPanel deployment runbook (`docs/15-deploy-cyberpanel-vps.md`). Also see `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/DEVELOPMENT.md` (local setup, tests, operations), `docs/INTEGRATIONS.md`, `docs/IMPLEMENTATION_ROADMAP.md`, and `PHASE_STATUS.md`.

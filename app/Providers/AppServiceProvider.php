@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Integrations\WHMCS\CustomerProvisioner;
+use App\Integrations\WHMCS\Payments\HttpPaymentAdapter;
+use App\Integrations\WHMCS\Payments\PaymentAdapterContract;
 use App\Integrations\WHMCS\WhmcsApi;
 use App\Integrations\WHMCS\WhmcsApiContract;
 use App\Integrations\WHMCS\WhmcsCustomerProvisioner;
@@ -30,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(CustomerProvisioner::class, WhmcsCustomerProvisioner::class);
         $this->app->bind(WhmcsApiContract::class, WhmcsApi::class);
+        $this->app->bind(PaymentAdapterContract::class, HttpPaymentAdapter::class);
     }
 
     public function boot(): void

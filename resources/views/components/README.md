@@ -36,6 +36,12 @@ Shared anonymous Blade components live here (used as `<x-name />`).
 </x-layouts::auth>
 ```
 
+`x-portal.brand` defaults to an illustration plus the configured brand name and host. For a rectangular wordmark image without text, pass `logo`, `image-only`, and an accessible `logo-alt`:
+
+```blade
+<x-portal.brand logo="images/wordmark.svg" image-only size="lg" logo-alt="Oathost" />
+```
+
 ## Tables
 
 Compose tables inside an unframed card, with the table itself framed, or omit the card for a standalone table. Use `x-ui.pagination` whenever a paginator is available.
@@ -74,7 +80,40 @@ Compose tables inside an unframed card, with the table itself framed, or omit th
 </x-ui.card>
 ```
 
-Use `x-ui.data-section` for loading, stale, error/retry and empty states around section content; it preserves the existing `status`, `empty`, `error`, `updatedAt`, `emptyTitle` and `emptyDescription` props.
+Filtered domain and invoice tables use `data-async-table-filter`: search refreshes after a short typing debounce, select filters refresh on change, and pagination stays asynchronous. The result area shows an in-table loader with headings retained; there is no Apply button. Clear resets all filters asynchronously.
+
+Use `x-ui.data-section` for loading, error/retry and empty states around section content; it accepts `status`, `empty`, `error`, `updatedAt`, `emptyTitle`, `emptyDescription`, `loadingLabel`, `loadingVariant` (`card` or `table`) and `loadingHeadings`. The stale-data notice has been removed; `updatedAt` is retained for compatibility and does not render a banner.
+
+## Loading states
+
+Loaders are overlays with no visible text (labels are screen-reader only). Full-page overlays use a slightly transparent, blurred surface. The animation is driven by `resources/js/oathost-loader.js` (Vite entry), pauses offscreen, draws a static frame under `prefers-reduced-motion` and generates unique SVG ids per instance.
+
+```blade
+{{-- Full-page load/provisioning --}}
+<x-ui.loading.page label="Preparing your portal" />
+
+{{-- Overlay over a card/section content area while its title stays visible --}}
+<div class="relative min-h-40">
+    <x-ui.loading.overlay class="rounded-md" size="md" label="Loading account summary" />
+</div>
+
+{{-- Table: column names remain, body area is overlaid --}}
+<x-ui.loading.table :headings="['Domain', 'Status', 'Registrar']" label="Loading domains" />
+
+{{-- Overlay a populated table body (offset below the 37px header) --}}
+<div class="relative">
+    <x-ui.table>...</x-ui.table>
+    <x-ui.loading.overlay top="top-[37px]" class="rounded-b-md" wire:loading wire:target="deletePendingRecord" label="Saving DNS changes" />
+</div>
+
+<x-ui.loading.button type="submit" loading-target="saveRecord" loading-label="Saving…">Add record</x-ui.loading.button>
+```
+
+- Raw mark: `x-ui.loading.oathost` with `size` (`xs`–`xl`), `label` (null for decorative), `hole` (`card`, `surface`, `surface-low`, `primary`, `error`, `transparent`).
+- `x-ui.loading.page-overlay` is included in the base layout and shows a full-viewport overlay on `oathost:page-loading` events from `resources/js/loading-state.js` (internal links and native form submissions). It clears on `pageshow` or after a 90-second stalled-navigation fallback; `pagehide` cancels the fallback without hiding the overlay.
+- `x-ui.loading.button` forwards to `x-ui.button`; `loading-target` maps to scoped Livewire loading classes. Native submit buttons show the loader automatically.
+- `x-ui.data-section` uses `loading-variant="table"` with `loading-headings` to keep column names, otherwise overlays the content area.
+- Add `data-no-page-loading` to download/attachment links so the page overlay does not wait on a file response.
 
 ## Forms
 

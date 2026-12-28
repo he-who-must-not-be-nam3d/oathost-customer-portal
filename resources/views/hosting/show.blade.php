@@ -11,7 +11,11 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    <x-ui.card title="Service details" description="Commercial service data is read from WHMCS.">
+    @if (session('status'))
+        <x-ui.alert tone="success" class="mb-5">{{ session('status') }}</x-ui.alert>
+    @endif
+
+    <x-ui.card title="Service details" description="Your service and billing information.">
         <x-ui.detail-list>
             <x-ui.detail-item label="Product">{{ $service->productName }}</x-ui.detail-item>
             <x-ui.detail-item label="Associated domain">{{ $service->domain ?: '—' }}</x-ui.detail-item>
@@ -20,19 +24,28 @@
             <x-ui.detail-item label="Registration date">{{ auth()->user()->formatDateTime($service->registrationDate, true) }}</x-ui.detail-item>
             <x-ui.detail-item label="Next due date">{{ auth()->user()->formatDateTime($service->nextDueDate, true) }}</x-ui.detail-item>
             <x-ui.detail-item label="Recurring amount">{{ $service->recurringAmount }}</x-ui.detail-item>
-            <x-ui.detail-item label="WHMCS service ID">#{{ $service->id }}</x-ui.detail-item>
+            <x-ui.detail-item label="Service ID">#{{ $service->id }}</x-ui.detail-item>
         </x-ui.detail-list>
     </x-ui.card>
 
-    <x-ui.card title="Manage this service" description="WHMCS remains the service system of record. Sign-in to WHMCS may be required.">
+    @php
+        $serviceLabel = $service->productName.($service->domain ? ' ('.$service->domain.')' : '');
+        $changeUrl = route('support.tickets.create', [
+            'subject' => 'Service change request: '.$service->productName,
+            'message' => "Hello,\n\nI would like to request a change or upgrade for my service: ".$serviceLabel.".\n\nRequested change:\n",
+        ]);
+        $cancelUrl = route('support.tickets.create', [
+            'subject' => 'Cancellation request: '.$service->productName,
+            'message' => "Hello,\n\nI would like to request cancellation of my service: ".$serviceLabel.".\n\nPlease confirm the cancellation date and any applicable terms.\n",
+        ]);
+    @endphp
+
+    <x-ui.card title="Manage this service" description="Contact our support team to request changes, upgrades or cancellation." class="mt-5">
         <div class="flex flex-wrap gap-3">
-            @if ($detailsUrl)
-                <x-ui.button href="{{ $detailsUrl }}" target="_blank" rel="noopener noreferrer" icon="open_in_new">Open service in WHMCS</x-ui.button>
-            @endif
-            @if ($cancellationUrl)
-                <x-ui.button href="{{ $cancellationUrl }}" target="_blank" rel="noopener noreferrer" variant="secondary" icon="cancel">Request cancellation in WHMCS</x-ui.button>
-            @endif
+            <x-ui.button :href="$changeUrl" icon="sync">Request a change or upgrade</x-ui.button>
+            <x-ui.button :href="$cancelUrl" variant="secondary" icon="cancel">Request cancellation</x-ui.button>
+            <x-ui.button href="{{ route('support.tickets.index') }}" variant="ghost" icon="support_agent">View support tickets</x-ui.button>
         </div>
-        <p class="mt-4 text-body-sm text-on-surface-variant">Service credentials are not displayed in the portal. WHMCS may offer service configuration, upgrade requests, cancellation and control-panel access where supported by your product and module.</p>
+        <p class="mt-4 text-body-sm text-on-surface-variant">Service credentials are not displayed in the portal. Our support team can help with configuration, upgrades, cancellation and control-panel access for your plan.</p>
     </x-ui.card>
 </x-layouts::portal>

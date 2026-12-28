@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Integrations\WHMCS\WhmcsDashboardReader;
-use App\Integrations\WHMCS\WhmcsUrlBuilder;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -14,7 +13,6 @@ class HostingServiceController extends Controller
 {
     public function __construct(
         private WhmcsDashboardReader $reader,
-        private WhmcsUrlBuilder $urls,
     ) {}
 
     public function index(): View|RedirectResponse
@@ -65,8 +63,6 @@ class HostingServiceController extends Controller
 
         return view('hosting.show', [
             'service' => $hostingService,
-            'detailsUrl' => $this->urls->serviceDetails($hostingService->id),
-            'cancellationUrl' => $this->urls->serviceCancellation($hostingService->id),
         ]);
     }
 

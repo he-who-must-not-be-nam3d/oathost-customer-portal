@@ -7,9 +7,11 @@ use App\Integrations\WHMCS\DTOs\CustomerContact;
 use App\Integrations\WHMCS\DTOs\InvoiceDetails;
 use App\Integrations\WHMCS\DTOs\Payment;
 use App\Integrations\WHMCS\DTOs\SupportTicketDetails;
+use App\Integrations\WHMCS\DTOs\WhmcsOrder;
 use App\Integrations\WHMCS\WhmcsBillingReader;
 use App\Integrations\WHMCS\WhmcsDashboardReader;
 use App\Integrations\WHMCS\WhmcsEventCatalog;
+use App\Integrations\WHMCS\WhmcsOrderAcceptor;
 use App\Integrations\WHMCS\WhmcsOrderReader;
 use App\Integrations\WHMCS\WhmcsPaymentReader;
 use App\Integrations\WHMCS\WhmcsStoreReader;
@@ -33,6 +35,7 @@ class WhmcsEventProcessor
         private WhmcsSupportReader $supportReader,
         private WhmcsOrderReader $orderReader,
         private WhmcsStoreReader $storeReader,
+        private WhmcsOrderAcceptor $orderAcceptor,
         private DashboardDataService $dashboard,
         private WhmcsSyncTracker $syncTracker,
         private PortalNotifier $notifier,
@@ -87,6 +90,10 @@ class WhmcsEventProcessor
 
             if ($event->event === 'client.updated' && $resource instanceof CustomerContact) {
                 $this->contactSync->sync($user, $resource, $event->event_id);
+            }
+
+            if ($event->event === 'order.paid' && $resource instanceof WhmcsOrder && strcasecmp($resource->status, 'Pending') === 0) {
+                $this->orderAcceptor->accept($resource->id);
             }
 
             $this->syncTracker->succeeded(

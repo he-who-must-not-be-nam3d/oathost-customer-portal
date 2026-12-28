@@ -45,7 +45,7 @@
                             @if ($notification->read_at === null)
                                 <form method="POST" action="{{ route('notifications.read', $notification->id) }}">
                                     @csrf
-                                    <button type="submit" class="font-label text-label-lg text-on-surface-variant underline-offset-4 hover:text-on-surface hover:underline">Mark read</button>
+                                    <x-ui.loading.button type="submit" variant="ghost" size="sm" class="text-on-surface-variant">Mark read</x-ui.loading.button>
                                 </form>
                             @endif
                         </div>

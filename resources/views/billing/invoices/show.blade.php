@@ -17,7 +17,7 @@
     >
         <x-slot:actions>
             <x-ui.badge :tone="$statusTone" dot>{{ $invoice->status }}</x-ui.badge>
-            <x-ui.button href="{{ route('billing.invoices.download', $invoice->id) }}" variant="secondary" icon="download">Download invoice</x-ui.button>
+            <x-ui.button href="{{ route('billing.invoices.download', $invoice->id) }}" variant="secondary" icon="download" data-no-page-loading>Download invoice</x-ui.button>
             @if ($invoice->isOutstanding())
                 <x-ui.button href="{{ route('billing.invoices.pay', $invoice->id) }}" icon="payments">Pay invoice</x-ui.button>
             @endif
@@ -102,7 +102,7 @@
             @if ($invoice->isOutstanding())
                 <x-ui.button href="{{ route('billing.invoices.pay', $invoice->id) }}" icon="payments">Pay invoice</x-ui.button>
             @endif
-            <x-ui.button href="{{ route('billing.invoices.download', $invoice->id) }}" variant="secondary" icon="download">Download invoice</x-ui.button>
+            <x-ui.button href="{{ route('billing.invoices.download', $invoice->id) }}" variant="secondary" icon="download" data-no-page-loading>Download invoice</x-ui.button>
         </div>
         <p class="mt-3 text-body-sm text-on-surface-variant">Payment status updates once the payment has been confirmed.</p>
     </x-ui.card>

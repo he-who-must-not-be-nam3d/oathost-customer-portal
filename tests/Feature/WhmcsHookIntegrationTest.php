@@ -8,6 +8,7 @@ use App\Models\WhmcsSyncState;
 use App\Services\WHMCS\WhmcsEventProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakesWhmcsHttp;
 use Tests\TestCase;
@@ -32,6 +33,37 @@ class WhmcsHookIntegrationTest extends TestCase
         Cache::flush();
         $this->fakeWhmcsHttp();
         Queue::fake();
+    }
+
+    public function test_paid_order_event_accepts_the_pending_order_for_automatic_provisioning(): void
+    {
+        $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
+        $eventId = 'order-paid-7001';
+
+        WhmcsEvent::query()->create([
+            'event_id' => $eventId,
+            'event' => 'order.paid',
+            'client_id' => 1001,
+            'resource_type' => 'order',
+            'resource_id' => '7001',
+            'occurred_at' => now(),
+            'status' => 'pending',
+            'attempts' => 0,
+        ]);
+
+        app(WhmcsEventProcessor::class)->process($eventId);
+
+        $this->assertSame('processed', WhmcsEvent::query()->findOrFail($eventId)->status);
+
+        Http::assertSent(function ($request): bool {
+            $data = $request->data();
+
+            return ($data['action'] ?? '') === 'AcceptOrder'
+                && (int) $data['orderid'] === 7001
+                && $data['autosetup'] === true
+                && $data['sendemail'] === false
+                && $data['sendregistrar'] === true;
+        });
     }
 
     public function test_signed_whmcs_event_is_authenticated_deduplicated_and_processed(): void

@@ -127,6 +127,37 @@ class WhmcsDashboardReader
     }
 
     /**
+     * @param  array<int, string>  $nameservers
+     */
+    public function updateNameservers(int $clientId, int $domainId, array $nameservers): void
+    {
+        if ($this->domain($clientId, $domainId) === null) {
+            throw WhmcsApiException::invalidResponse('DomainUpdateNameservers', 'customer domain match');
+        }
+
+        $nameservers = array_values($nameservers);
+        $parameters = ['domainid' => $domainId];
+
+        foreach (array_slice($nameservers, 0, 5) as $index => $nameserver) {
+            $parameters['ns'.($index + 1)] = $nameserver;
+        }
+
+        $this->api->callOrFail('DomainUpdateNameservers', $parameters);
+    }
+
+    public function updateAutoRenew(int $clientId, int $domainId, bool $autoRenew): void
+    {
+        if ($this->domain($clientId, $domainId) === null) {
+            throw WhmcsApiException::invalidResponse('UpdateClientDomain', 'customer domain match');
+        }
+
+        $this->api->callOrFail('UpdateClientDomain', [
+            'domainid' => $domainId,
+            'donotrenew' => $autoRenew ? false : true,
+        ]);
+    }
+
+    /**
      * @return array<int, Invoice>
      */
     public function invoices(int $clientId, int $limit = 10, ?string $status = null): array

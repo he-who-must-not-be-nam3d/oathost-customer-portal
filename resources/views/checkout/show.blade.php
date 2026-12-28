@@ -1,0 +1,76 @@
+<x-layouts::portal title="Checkout">
+    <x-ui.page-header
+        title="Checkout"
+        description="Confirm your order. No payment is taken on this page; you will receive an invoice for payment after placing the order."
+        :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Cart', 'url' => route('cart.index')], ['label' => 'Checkout']]"
+    />
+
+    <x-form.error-summary class="mb-5" />
+
+    @if ($hasErrors)
+        <x-ui.alert tone="warning" class="mb-5">
+            Some cart items need attention before you can place the order.
+            <x-ui.button href="{{ route('cart.index') }}" variant="secondary" size="sm" icon="arrow_back" class="mt-3">Review cart</x-ui.button>
+        </x-ui.alert>
+    @endif
+
+    <x-ui.card title="Order summary">
+        <div class="flex flex-col divide-y divide-outline-variant">
+            @foreach ($items as $item)
+                <div class="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div class="min-w-0">
+                        <p class="font-label text-title-sm text-on-surface">
+                            {{ $item['product']?->name ?? 'Product unavailable' }}
+                            @if ($item['selection'])
+                                <span class="font-normal text-on-surface-variant">× {{ $item['selection']['quantity'] }}</span>
+                            @endif
+                        </p>
+                        <p class="mt-0.5 text-body-sm text-on-surface-variant">
+                            @if ($item['selection'])
+                                {{ $item['price']?->cycleLabel ?? $item['selection']['billing_cycle'] }}
+                                @if ($item['selection']['domain_name'])
+                                    · {{ $item['selection']['domain_name'] }}
+                                    @if ($item['selection']['domain_type'] !== null)
+                                        ({{ $item['selection']['domain_type'] === 'register' ? 'registration' : 'transfer' }}, {{ $item['selection']['regperiod'] }} {{ (int) $item['selection']['regperiod'] === 1 ? 'year' : 'years' }})
+                                    @endif
+                                @endif
+                            @else
+                                {{ $item['line']['billing_cycle'] ?? 'Unavailable' }}
+                            @endif
+                        </p>
+                        @if ($item['error'] !== null)
+                            <p class="mt-1 text-body-sm text-error">{{ $item['error'] }}</p>
+                        @endif
+                    </div>
+                    <p class="font-label text-title-sm text-on-surface">
+                        {{ $item['price']?->formattedAmount() ?? '—' }}
+                        @if ($item['price'] && $item['price']->formattedSetupFee() !== '')
+                            <span class="block text-label-sm font-normal text-on-surface-variant">+ setup {{ $item['price']->formattedSetupFee() }}</span>
+                        @endif
+                    </p>
+                </div>
+            @endforeach
+        </div>
+
+        <p class="mt-4 text-body-sm text-on-surface-variant">Taxes, configured option charges and any domain fees are confirmed when your order is placed.</p>
+    </x-ui.card>
+
+    <x-ui.card title="Payment" class="mt-5">
+        @if (count($methods) === 0)
+            <x-ui.alert tone="warning">
+                No payment method is currently available for your account. Contact support before placing an order.
+            </x-ui.alert>
+        @else
+            <p class="text-body-sm text-on-surface-variant">Your order will be created with <span class="font-label text-on-surface">{{ $methods[0]->displayName }}</span> as the initial payment method. You can choose another available method when paying your invoice.</p>
+        @endif
+
+        @if ($hasErrors || count($methods) === 0)
+            <x-ui.button href="{{ route('cart.index') }}" variant="secondary" icon="arrow_back" class="mt-4 w-fit">Back to cart</x-ui.button>
+        @else
+            <form method="POST" action="{{ route('checkout.store') }}" class="mt-4">
+                @csrf
+                <x-ui.button type="submit" icon="check_circle" class="w-fit">Place order</x-ui.button>
+            </form>
+        @endif
+    </x-ui.card>
+</x-layouts::portal>

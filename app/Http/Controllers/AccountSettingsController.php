@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Integrations\WHMCS\WhmcsApiContract;
-use App\Integrations\WHMCS\WhmcsUrlBuilder;
 use App\Mail\VerifyPortalEmailChange;
 use App\Models\User;
 use App\Models\UserSession;
@@ -38,7 +37,6 @@ class AccountSettingsController extends Controller
         return view('account.profile', [
             'user' => $request->user(),
             'preferences' => $request->user()->portalPreferences(),
-            'clientAreaUrl' => app(WhmcsUrlBuilder::class)->clientArea(),
             'timezones' => self::TIMEZONES,
         ]);
     }
@@ -114,14 +112,14 @@ class AccountSettingsController extends Controller
             ]);
 
             return back()->withInput()->withErrors([
-                'contact' => 'WHMCS could not update your contact details. Please try again or contact support.',
+                'contact' => 'Your contact details could not be updated. Please try again or contact support.',
             ]);
         }
 
         $user->forceFill($contact)->save();
-        $notifier->send($user, 'account.contact_updated:'.Str::uuid(), 'Contact details updated', 'Your contact details were updated in your WHMCS account.');
+        $notifier->send($user, 'account.contact_updated:'.Str::uuid(), 'Contact details updated', 'Your contact details were updated.');
 
-        return redirect()->route('account.profile')->with('status', 'Your WHMCS contact details have been updated.');
+        return redirect()->route('account.profile')->with('status', 'Your contact details have been updated.');
     }
 
     public function requestEmailChange(Request $request): RedirectResponse
@@ -205,7 +203,7 @@ class AccountSettingsController extends Controller
                 ]);
 
                 return redirect()->route('account.profile')->withErrors([
-                    'new_email' => 'WHMCS could not update the customer email. Your current sign-in email is unchanged; contact support for help.',
+                    'new_email' => 'Your sign-in email could not be updated. Your current sign-in email is unchanged; contact support for help.',
                 ]);
             }
         }

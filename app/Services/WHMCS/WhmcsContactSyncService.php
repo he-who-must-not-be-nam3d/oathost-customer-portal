@@ -27,8 +27,8 @@ class WhmcsContactSyncService
             $this->notifier->send(
                 $user,
                 'security.whmcs_email_changed:'.$sourceKey,
-                'WHMCS contact email changed',
-                'Your WHMCS contact email changed. Verify the new address in account settings to update your portal sign-in email.',
+                'Contact email changed',
+                'Your contact email changed. Verify the new address in account settings to update your portal sign-in email.',
             );
         }
 

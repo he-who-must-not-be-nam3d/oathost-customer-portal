@@ -66,6 +66,12 @@ return [
                     'match' => ['store.*'],
                     'icon' => 'add_shopping_cart',
                 ],
+                [
+                    'label' => 'Cart',
+                    'route' => 'cart.index',
+                    'match' => ['cart.*', 'checkout.*'],
+                    'icon' => 'receipt_long',
+                ],
             ],
         ],
         [

@@ -153,6 +153,24 @@ class WhmcsSupportReader
         $this->api->callOrFail('AddTicketReply', $parameters);
     }
 
+    public function closeTicket(int $clientId, int $ticketId): void
+    {
+        $ticket = $this->ticket($clientId, $ticketId);
+
+        if ($ticket === null) {
+            throw WhmcsApiException::invalidResponse('UpdateTicket', 'customer ticket match');
+        }
+
+        if (strcasecmp($ticket->ticket->status, 'Closed') === 0) {
+            return;
+        }
+
+        $this->api->callOrFail('UpdateTicket', [
+            'ticketid' => $ticketId,
+            'status' => 'Closed',
+        ]);
+    }
+
     public function attachment(int $clientId, int $ticketId, int $replyId, int $index): ?TicketAttachmentDownload
     {
         $ticket = $this->ticket($clientId, $ticketId);

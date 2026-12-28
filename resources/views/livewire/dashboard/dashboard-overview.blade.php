@@ -16,10 +16,7 @@
     @if ($user === null)
         <x-ui.alert tone="danger">We could not load your account. Please sign in again.</x-ui.alert>
     @elseif (! $user->isProvisioned())
-        <div role="status" aria-live="polite" class="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-            <span class="h-10 w-10 animate-spin rounded-full border-4 border-surface-container-high border-t-primary motion-reduce:animate-none" aria-hidden="true"></span>
-            <p class="font-headline text-headline-sm text-on-surface">Preparing your portal</p>
-        </div>
+        <x-ui.loading.page label="Preparing your portal" />
     @else
         <x-ui.page-header title="Welcome back, {{ $user->name ?: $user->firstname }}" description="Here is an overview of your hosting account.">
             <x-slot:actions>
@@ -29,10 +26,10 @@
 
         @if ($snapshot && $presentation && $customerSection)
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <x-ui.stat-card label="Hosting services" :value="count($presentation['services']['active']) + count($presentation['services']['suspended']) + count($presentation['services']['other'])" icon="devices" tone="tertiary" />
-                <x-ui.stat-card label="Domains" :value="count($presentation['domains'])" icon="domain" tone="secondary" />
-                <x-ui.stat-card label="Outstanding invoices" :value="count($presentation['invoices'])" icon="receipt_long" tone="warning" />
-                <x-ui.stat-card label="Support tickets" :value="count($presentation['tickets'])" icon="support_agent" tone="primary" />
+                <x-ui.stat-card label="Hosting services" :value="count($presentation['services']['active']) + count($presentation['services']['suspended']) + count($presentation['services']['other'])" icon="devices" tone="tertiary" :loading="$hostingSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card label="Domains" :value="count($presentation['domains'])" icon="domain" tone="secondary" :loading="$domainsSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card label="Outstanding invoices" :value="count($presentation['invoices'])" icon="receipt_long" tone="warning" :loading="$invoicesSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card label="Support tickets" :value="count($presentation['tickets'])" icon="support_agent" tone="primary" :loading="$ticketsSection?->status === \App\Enums\SectionStatus::Loading" />
             </div>
 
             <div class="grid gap-6 lg:grid-cols-3">
@@ -44,6 +41,7 @@
                         :updated-at="$customerSection->updatedAt"
                         empty-title="Account details unavailable"
                         empty-description="We could not load your account summary."
+                        loading-label="Loading account summary"
                     >
                         @if ($presentation['customer'])
                             <x-ui.detail-list>
@@ -94,6 +92,7 @@
                     :updated-at="$hostingSection->updatedAt"
                     empty-title="No hosting services yet"
                     empty-description="Your hosting services will appear here after you order."
+                    loading-label="Loading hosting services"
                 >
                     @if (count($presentation['services']['active']) > 0)
                         <div>
@@ -187,6 +186,9 @@
                     :updated-at="$domainsSection->updatedAt"
                     empty-title="No domains yet"
                     empty-description="Your registered domains will appear here."
+                    loading-variant="table"
+                    :loading-headings="['Domain', 'Status', 'Registrar', 'Expires', 'Next due']"
+                    loading-label="Loading domains"
                 >
                     <div class="grid gap-6 lg:grid-cols-5">
                         <div class="min-w-0 lg:col-span-3">
@@ -248,6 +250,9 @@
                             :updated-at="$invoicesSection->updatedAt"
                             empty-title="No outstanding invoices"
                             empty-description="You are all caught up."
+                            loading-variant="table"
+                            :loading-headings="['Invoice', 'Status', 'Due', ['label' => 'Total', 'align' => 'right']]"
+                            loading-label="Loading outstanding invoices"
                         >
                             <x-ui.table>
                                 <x-ui.table.head>
@@ -292,6 +297,7 @@
                             :updated-at="$paymentsSection->updatedAt"
                             empty-title="No recent payments"
                             empty-description="Completed payments will appear here."
+                            loading-label="Loading recent payments"
                         >
                             <ul class="space-y-2">
                                 @foreach ($presentation['payments'] as $payment)
@@ -331,6 +337,9 @@
                         :updated-at="$ticketsSection->updatedAt"
                         empty-title="No open support tickets"
                         empty-description="New support requests will appear here."
+                        loading-variant="table"
+                        :loading-headings="['Ticket', 'Subject', 'Status', 'Priority']"
+                        loading-label="Loading support tickets"
                     >
                         <x-ui.table>
                             <x-ui.table.head>
@@ -366,6 +375,7 @@
                         :updated-at="$announcementsSection->updatedAt"
                         empty-title="No announcements"
                         empty-description="Important updates will appear here."
+                        loading-label="Loading announcements"
                     >
                         <div class="space-y-3">
                             @foreach ($presentation['announcements'] as $announcement)
@@ -381,6 +391,8 @@
                     </x-ui.data-section>
                 </x-ui.card>
             </div>
+        @else
+            <x-ui.loading.page />
         @endif
     @endif
 </div>

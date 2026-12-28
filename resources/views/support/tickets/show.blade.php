@@ -10,7 +10,7 @@
     </x-ui.page-header>
 
     @if (session('status'))
-        <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
+        <x-ui.alert tone="success" class="mb-5">{{ session('status') }}</x-ui.alert>
     @endif
 
     <x-ui.card title="Ticket details">
@@ -22,7 +22,7 @@
         </x-ui.detail-list>
     </x-ui.card>
 
-    <x-ui.card title="Conversation" description="Customer and staff replies from WHMCS. Private staff notes are not shown.">
+    <x-ui.card title="Conversation" description="Customer and staff replies. Private staff notes are not shown." class="mt-5">
         @forelse ($details->replies as $reply)
             <article class="mb-4 rounded border p-4 last:mb-0 {{ $reply->isStaff ? 'border-info/30 bg-info-container/40' : 'border-outline-variant bg-surface-container-lowest' }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -46,12 +46,12 @@
                 @endif
             </article>
         @empty
-            <p class="text-body-sm text-on-surface-variant">No conversation messages were returned by WHMCS.</p>
+            <p class="text-body-sm text-on-surface-variant">No conversation messages are available yet.</p>
         @endforelse
     </x-ui.card>
 
     @if (strcasecmp($details->ticket->status, 'Closed') !== 0)
-        <x-ui.card title="Reply to this ticket">
+        <x-ui.card title="Reply to this ticket" class="mt-5">
             <x-form.error-summary class="mb-4" />
             <form method="POST" action="{{ route('support.tickets.replies.store', $details->ticket->id) }}" enctype="multipart/form-data" class="flex flex-col gap-4">
                 @csrf
@@ -66,16 +66,14 @@
                 />
                 <x-ui.button type="submit" icon="send" class="w-fit">Send reply</x-ui.button>
             </form>
+
+            <form method="POST" action="{{ route('support.tickets.close', $details->ticket->id) }}" class="mt-4 border-t border-outline-variant pt-4">
+                @csrf
+                <p class="text-body-sm text-on-surface-variant">Resolved your request? You can close this ticket now.</p>
+                <x-ui.button type="submit" variant="secondary" icon="check_circle" class="mt-3 w-fit">Close ticket</x-ui.button>
+            </form>
         </x-ui.card>
     @else
-        <x-ui.alert tone="info">This ticket is closed. WHMCS does not accept replies to closed tickets.</x-ui.alert>
-    @endif
-
-    @if ($clientAreaUrl)
-        <p class="text-body-sm text-on-surface-variant">
-            Ticket closure is controlled by WHMCS support department settings.
-            <a href="{{ $clientAreaUrl }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-label text-label-md text-primary underline-offset-4 hover:underline">Open WHMCS client area <x-ui.icon name="open_in_new" :size="14" /></a>
-            to close it when WHMCS allows.
-        </p>
+        <x-ui.alert tone="info" class="mt-5">This ticket is closed. Replies are not accepted on closed tickets.</x-ui.alert>
     @endif
 </x-layouts::portal>

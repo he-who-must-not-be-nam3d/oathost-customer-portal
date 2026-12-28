@@ -6,14 +6,15 @@ use App\Integrations\DNS\DnsProviderRegistry;
 use App\Integrations\WHMCS\DTOs\Domain;
 use App\Integrations\WHMCS\WhmcsDashboardReader;
 use App\Integrations\WHMCS\WhmcsStoreReader;
-use App\Integrations\WHMCS\WhmcsUrlBuilder;
 use App\Models\User;
 use App\Models\WhmcsEvent;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -28,11 +29,10 @@ class DomainController extends Controller
     public function __construct(
         private WhmcsDashboardReader $reader,
         private WhmcsStoreReader $store,
-        private WhmcsUrlBuilder $urls,
         private DnsProviderRegistry $dnsProviders,
     ) {}
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request): View|RedirectResponse|JsonResponse
     {
         $user = $this->provisionedUser();
 
@@ -109,7 +109,7 @@ class DomainController extends Controller
             options: ['path' => $request->url(), 'query' => $request->query()],
         );
 
-        return view('domains.index', compact(
+        $viewData = compact(
             'domains',
             'loadError',
             'summary',
@@ -120,7 +120,15 @@ class DomainController extends Controller
             'registrar',
             'renewal',
             'perPage',
-        ));
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('domains.index-results', $viewData)->render(),
+            ]);
+        }
+
+        return view('domains.index', $viewData);
     }
 
     public function show(Request $request, int $domain): View|RedirectResponse
@@ -182,7 +190,6 @@ class DomainController extends Controller
 
         return view('domains.show', [
             'domain' => $domainRecord,
-            'detailsUrl' => $this->urls->domainDetails($domainRecord->id),
             'dnsProviderAvailable' => $this->dnsProviders->provider() !== null,
             'hostingService' => $hostingService,
             'activeTab' => $activeTab,
@@ -222,7 +229,6 @@ class DomainController extends Controller
 
         return view('domains.transfer-out', [
             'domain' => $domainRecord,
-            'detailsUrl' => $this->urls->domainDetails($domainRecord->id),
             'transferEvent' => $transferEvent,
         ]);
     }
@@ -302,6 +308,121 @@ class DomainController extends Controller
         abort_if($domainRecord === null, 404);
 
         return view('domains.dns', ['domain' => $domainRecord]);
+    }
+
+    public function updateNameservers(Request $request, int $domain): RedirectResponse
+    {
+        $user = $this->provisionedUser();
+
+        if ($user instanceof RedirectResponse) {
+            return $user;
+        }
+
+        try {
+            $domainRecord = $this->reader->domain($user->whmcs_customer_id, $domain);
+        } catch (Throwable $exception) {
+            Log::warning('Customer domain could not be loaded before nameserver update.', [
+                'user_id' => $user->getKey(),
+                'domain_id' => $domain,
+                'exception' => $exception::class,
+            ]);
+
+            return redirect()->route('domains.index')->withErrors(['nameservers' => 'Nameserver changes could not be saved right now. Please try again later.']);
+        }
+
+        abort_if($domainRecord === null, 404);
+
+        $hostname = '/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i';
+        $validator = Validator::make($request->all(), [
+            'ns1' => ['required', 'string', 'max:253', 'regex:'.$hostname],
+            'ns2' => ['required', 'string', 'max:253', 'regex:'.$hostname],
+            'ns3' => ['nullable', 'required_with:ns4,ns5', 'string', 'max:253', 'regex:'.$hostname],
+            'ns4' => ['nullable', 'required_with:ns5', 'string', 'max:253', 'regex:'.$hostname],
+            'ns5' => ['nullable', 'string', 'max:253', 'regex:'.$hostname],
+        ], [
+            'ns3.required_with' => 'Fill nameservers in order without leaving gaps.',
+            'ns4.required_with' => 'Fill nameservers in order without leaving gaps.',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->route('domains.show', ['domain' => $domainRecord->id, 'tab' => 'nameservers'])
+                ->withErrors($validator)
+                ->withInput();
+        }
+
+        $nameservers = [];
+
+        foreach (['ns1', 'ns2', 'ns3', 'ns4', 'ns5'] as $key) {
+            $value = strtolower(trim((string) $request->input($key, '')));
+
+            if ($value !== '') {
+                $nameservers[] = $value;
+            }
+        }
+
+        try {
+            $this->reader->updateNameservers($user->whmcs_customer_id, $domainRecord->id, $nameservers);
+        } catch (Throwable $exception) {
+            Log::warning('Customer domain nameservers could not be updated.', [
+                'user_id' => $user->getKey(),
+                'domain_id' => $domainRecord->id,
+                'exception' => $exception::class,
+            ]);
+
+            return back()->withInput()->withErrors([
+                'nameservers' => 'Nameserver changes could not be saved. Please try again later or contact support.',
+            ]);
+        }
+
+        return redirect()
+            ->route('domains.show', ['domain' => $domainRecord->id, 'tab' => 'nameservers'])
+            ->with('status', 'Nameservers were updated.');
+    }
+
+    public function updateRenewal(Request $request, int $domain): RedirectResponse
+    {
+        $user = $this->provisionedUser();
+
+        if ($user instanceof RedirectResponse) {
+            return $user;
+        }
+
+        try {
+            $domainRecord = $this->reader->domain($user->whmcs_customer_id, $domain);
+        } catch (Throwable $exception) {
+            Log::warning('Customer domain could not be loaded before renewal update.', [
+                'user_id' => $user->getKey(),
+                'domain_id' => $domain,
+                'exception' => $exception::class,
+            ]);
+
+            return redirect()->route('domains.index')->withErrors(['renewal' => 'Renewal settings could not be updated right now. Please try again later.']);
+        }
+
+        abort_if($domainRecord === null, 404);
+
+        $validated = $request->validate([
+            'auto_renew' => ['required', 'boolean'],
+        ]);
+
+        try {
+            $this->reader->updateAutoRenew($user->whmcs_customer_id, $domainRecord->id, (bool) $validated['auto_renew']);
+        } catch (Throwable $exception) {
+            Log::warning('Customer domain auto-renewal could not be updated.', [
+                'user_id' => $user->getKey(),
+                'domain_id' => $domainRecord->id,
+                'exception' => $exception::class,
+            ]);
+
+            return back()->withInput()->withErrors([
+                'renewal' => 'Renewal settings could not be updated. Please try again later or contact support.',
+            ]);
+        }
+
+        return redirect()
+            ->route('domains.show', ['domain' => $domainRecord->id, 'tab' => 'renewal'])
+            ->with('status', 'Renewal settings were updated.');
     }
 
     private function provisionedUser(): User|RedirectResponse

@@ -7,6 +7,7 @@ use App\Integrations\WHMCS\WhmcsBillingReader;
 use App\Integrations\WHMCS\WhmcsInvoicePdfReader;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,7 +28,7 @@ class InvoiceController extends Controller
         private WhmcsInvoicePdfReader $pdfs,
     ) {}
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request): View|RedirectResponse|JsonResponse
     {
         $user = $this->provisionedUser();
 
@@ -81,7 +82,15 @@ class InvoiceController extends Controller
             $loadError = true;
         }
 
-        return view('billing.invoices.index', compact('invoices', 'status', 'query', 'searchTruncated', 'loadError'));
+        $viewData = compact('invoices', 'status', 'query', 'searchTruncated', 'loadError');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('billing.invoices.index-results', $viewData)->render(),
+            ]);
+        }
+
+        return view('billing.invoices.index', $viewData);
     }
 
     public function show(int $invoice): View|RedirectResponse

@@ -1,14 +1,22 @@
 <x-layouts::portal title="Hosting services">
     <x-ui.page-header
-        title="Hosting services"
-        description="View the services associated with your WHMCS account."
-        :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Hosting services']]"
-    />
+    title="Hosting services"
+    description="View and manage the services associated with your account."
+    :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Hosting services']]"
+>
+    <x-slot:actions>
+        <x-ui.button href="{{ route('store.index') }}" icon="add">Order hosting</x-ui.button>
+    </x-slot:actions>
+</x-ui.page-header>
 
     @if ($loadError)
         <x-ui.alert tone="danger">We could not load your hosting services right now. Please try again later.</x-ui.alert>
     @elseif (count($services) === 0)
-        <x-ui.empty-state title="No hosting services yet" description="Your hosting services will appear here after they are added to your account." icon="devices" />
+        <x-ui.empty-state title="No hosting services yet" description="Your hosting services will appear here after they are added to your account." icon="devices">
+    <x-slot:actions>
+        <x-ui.button href="{{ route('store.index') }}" icon="add">Order hosting</x-ui.button>
+    </x-slot:actions>
+</x-ui.empty-state>
     @else
         <div class="grid gap-4 md:grid-cols-2">
             @foreach ($services as $service)

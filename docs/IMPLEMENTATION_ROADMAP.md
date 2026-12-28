@@ -71,27 +71,27 @@ Status: Phases 1–13 are implemented; production and live service validation re
 
 ## Phase 4 — Hosting services management
 
-Authenticated service list and per-service detail pages are implemented. Each lookup is scoped to the user's mapped WHMCS customer ID; service-specific operations are handed off to the WHMCS client area. Live WHMCS verification remains pending.
+Authenticated service list and per-service detail pages are implemented. Each lookup is scoped to the user's mapped WHMCS customer ID; service changes/cancellations are requested through prefilled portal support tickets (no WHMCS links). Live WHMCS verification remains pending.
 
 ## Phase 5 — Domain management and DNS
 
-Authenticated domain list/detail pages and WHMCS handoff links are implemented. DNS record CRUD is routed through `App\Integrations\DNS\DnsProvider`; the interface and UI are ready, but operations remain disabled until a provider implementation and credentials are selected/configured.
+Authenticated domain list/detail pages are implemented with portal nameserver and auto-renewal updates; registrar-dependent actions use prefilled support tickets. DNS record CRUD is routed through `App\Integrations\DNS\DnsProvider`; the interface and UI are ready, but operations remain disabled until a provider implementation and credentials are selected/configured.
 
 ## Phase 6 — Store and ordering
 
-Product information, billing cycles, configuration previews, domain choice and an order review are implemented from WHMCS catalog APIs. The review hands off to WHMCS's documented cart URL; WHMCS performs final configuration, pricing, checkout and order confirmation. Live checkout verification remains pending.
+Product information, billing cycles, options/custom fields, domain choices, session cart and validated checkout are implemented from WHMCS catalog APIs. Checkout calls WHMCS `AddOrder` and paid pending orders are accepted with `AcceptOrder` on verified `order.paid` events; the portal handles checkout UI and payment initiation while WHMCS remains billing/order authority. Live checkout verification remains pending.
 
 ## Phase 7 — Invoices and billing
 
-Invoice history, status filters, pagination, bounded search, line-item details, outstanding balances and WHMCS invoice/payment links are implemented. Invoice detail verifies the returned `userid` before showing data. No payment processing or invoice copies are added.
+Invoice history, status filters, pagination, bounded search, line-item details, outstanding balances, PDF downloads and the portal pay flow are implemented. Invoice detail verifies the returned `userid` before showing data; no customer-facing WHMCS links are rendered. No payment processing or invoice copies are added.
 
 ## Phase 8 — Payments
 
-The portal displays WHMCS-enabled payment methods, outstanding invoices and recorded transactions. Customers continue to the WHMCS invoice page for payment. Invoice status is fetched from WHMCS on page loads; no payment credentials or gateway processing are handled by Laravel.
+The portal displays WHMCS-enabled payment methods, outstanding invoices and recorded transactions. Customers pay through the portal pay page and signed WHMCS payment adapter. Invoice status is fetched from WHMCS; no payment credentials or gateway processing are handled by Laravel.
 
 ## Phase 9 — Support tickets
 
-Ticket lists, ownership-checked details, ticket creation, replies and validated attachment transfers use WHMCS APIs. Only configured customer-facing departments are available for ticket creation. Private ticket notes are omitted. Ticket closure remains governed by WHMCS client-area settings.
+Ticket lists, ownership-checked details, ticket creation with context prefills, replies, attachment transfers and closing owned tickets use WHMCS APIs. Only configured customer-facing departments are available for ticket creation. Private ticket notes are omitted.
 
 ## Phase 10 — Notifications
 
@@ -103,7 +103,7 @@ Portal display name, timezone and date/time preferences are editable. WHMCS-owne
 
 ## Phase 12 — WHMCS integration and synchronization
 
-WHMCS hooks post a minimal HMAC-signed event envelope to `/hooks/whmcs`; event IDs are persisted uniquely and processed asynchronously. Event processing validates client/resource ownership through the WHMCS API, updates mirrored contact data, refreshes the per-customer dashboard cache, sends idempotent notifications, and tracks sync states. A bounded scheduled job revalidates provisioned customer dashboards. Products and orders remain read-through/WHMCS-owned rather than being duplicated locally.
+WHMCS hooks post a minimal HMAC-signed event envelope to `/hooks/whmcs`; event IDs are persisted uniquely and processed asynchronously. Event processing validates client/resource ownership through the WHMCS API, updates mirrored contact data, refreshes the per-customer dashboard cache, sends idempotent notifications, and tracks sync states. A bounded scheduled job revalidates provisioned customer dashboards. Products and orders remain read-through/WHMCS-owned rather than being duplicated locally; verified `order.paid` events accept owned pending orders via `AcceptOrder`.
 
 ## Phase 13 — Security, performance and production readiness
 

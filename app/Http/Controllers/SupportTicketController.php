@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Integrations\WHMCS\DTOs\SupportDepartment;
 use App\Integrations\WHMCS\WhmcsSupportReader;
-use App\Integrations\WHMCS\WhmcsUrlBuilder;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +18,6 @@ class SupportTicketController extends Controller
 {
     public function __construct(
         private WhmcsSupportReader $support,
-        private WhmcsUrlBuilder $urls,
     ) {}
 
     public function index(): View|RedirectResponse
@@ -46,7 +44,7 @@ class SupportTicketController extends Controller
         return view('support.tickets.index', compact('tickets', 'loadError'));
     }
 
-    public function create(): View|RedirectResponse
+    public function create(Request $request): View|RedirectResponse
     {
         $user = $this->provisionedUser();
 
@@ -67,7 +65,12 @@ class SupportTicketController extends Controller
             $loadError = true;
         }
 
-        return view('support.tickets.create', compact('departments', 'loadError'));
+        return view('support.tickets.create', [
+            'departments' => $departments,
+            'loadError' => $loadError,
+            'prefillSubject' => mb_substr(trim((string) $request->query('subject', '')), 0, 200),
+            'prefillMessage' => mb_substr(trim((string) $request->query('message', '')), 0, 20000),
+        ]);
     }
 
     public function store(Request $request): View|RedirectResponse|HttpResponse
@@ -116,11 +119,11 @@ class SupportTicketController extends Controller
             ]);
 
             return back()->withInput()->withErrors([
-                'ticket' => 'The support request could not be sent to WHMCS. Please try again later.',
+                'ticket' => 'The support request could not be sent. Please try again later.',
             ]);
         }
 
-        return redirect()->route('support.tickets.show', $ticketId)->with('status', 'Your ticket was created in WHMCS.');
+        return redirect()->route('support.tickets.show', $ticketId)->with('status', 'Your support ticket was created.');
     }
 
     public function show(int $ticket): View|RedirectResponse|HttpResponse
@@ -147,7 +150,6 @@ class SupportTicketController extends Controller
 
         return view('support.tickets.show', [
             'details' => $details,
-            'clientAreaUrl' => $this->urls->clientArea(),
         ]);
     }
 
@@ -180,11 +182,36 @@ class SupportTicketController extends Controller
             ]);
 
             return back()->withInput()->withErrors([
-                'reply' => 'The reply could not be sent to WHMCS. The ticket may be closed; please try again or contact support.',
+                'reply' => 'The reply could not be sent. The ticket may be closed; please try again or contact support.',
             ]);
         }
 
-        return redirect()->route('support.tickets.show', $ticket)->with('status', 'Your reply was added in WHMCS.');
+        return redirect()->route('support.tickets.show', $ticket)->with('status', 'Your reply was added.');
+    }
+
+    public function closeTicket(int $ticket): RedirectResponse
+    {
+        $user = $this->provisionedUser();
+
+        if ($user instanceof RedirectResponse) {
+            return $user;
+        }
+
+        try {
+            $this->support->closeTicket($user->whmcs_customer_id, $ticket);
+        } catch (Throwable $exception) {
+            Log::warning('Customer support ticket could not be closed.', [
+                'user_id' => $user->getKey(),
+                'ticket_id' => $ticket,
+                'exception' => $exception::class,
+            ]);
+
+            return back()->withErrors([
+                'ticket' => 'The ticket could not be closed right now. Please try again later or contact support.',
+            ]);
+        }
+
+        return redirect()->route('support.tickets.show', $ticket)->with('status', 'The ticket was closed.');
     }
 
     public function attachment(int $ticket, int $reply, int $index): StreamedResponse|RedirectResponse
