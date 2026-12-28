@@ -36,9 +36,17 @@
                                 {{ $item['price']?->cycleLabel ?? $item['selection']['billing_cycle'] }}
                                 @if ($item['selection']['domain_name'])
                                     · {{ $item['selection']['domain_name'] }}
-                                    @if ($item['selection']['domain_type'] !== null)
-                                        ({{ $item['selection']['domain_type'] === 'register' ? 'registration' : 'transfer' }}, {{ $item['selection']['regperiod'] }} {{ (int) $item['selection']['regperiod'] === 1 ? 'year' : 'years' }})
-                                    @endif
+                                    @switch($item['selection']['domain_type'])
+                                        @case('register')
+                                            (registration, {{ $item['selection']['regperiod'] }} {{ (int) $item['selection']['regperiod'] === 1 ? 'year' : 'years' }})
+                                            @break
+                                        @case('transfer')
+                                            (transfer, {{ $item['selection']['regperiod'] }} {{ (int) $item['selection']['regperiod'] === 1 ? 'year' : 'years' }})
+                                            @break
+                                        @case('owndomain')
+                                            (existing domain)
+                                            @break
+                                    @endswitch
                                 @endif
                             @else
                                 {{ $item['line']['billing_cycle'] ?? 'Unavailable' }}

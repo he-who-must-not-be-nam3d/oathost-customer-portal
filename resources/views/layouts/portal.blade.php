@@ -46,7 +46,7 @@
         <div class="flex min-w-0 flex-1 flex-col">
             <x-portal.topbar :title="$title" />
 
-            <main id="main-content" class="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 p-4 sm:p-6">
+            <main id="main-content" class="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 p-4 sm:p-6 print:max-w-none print:gap-0 print:p-0">
                 {{ $slot }}
             </main>
         </div>
@@ -61,7 +61,7 @@
         $globalLoaderRedirectUrl = route('dashboard');
 
         if ($showGlobalLoader && session('portal.checkout.continue', false)) {
-            $globalLoaderRedirectUrl = route('checkout.show');
+            $globalLoaderRedirectUrl = route('cart.index');
         }
     @endphp
 

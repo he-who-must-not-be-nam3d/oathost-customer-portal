@@ -1,7 +1,7 @@
 <x-layouts::portal title="Cart">
     @php
         $hasDomainOrder = collect($items)->contains(fn (array $item): bool => $item['type'] === 'domain'
-            || in_array($item['selection']['domain_type'] ?? null, ['register', 'transfer'], true));
+            || in_array($item['selection']['domain_type'] ?? null, ['register', 'transfer', 'owndomain'], true));
         $nameserverValues = array_pad($nameservers, 5, '');
     @endphp
 
@@ -175,7 +175,10 @@
             </div>
 
             @if (! $hasErrors)
-                <x-ui.button href="{{ route('checkout.show') }}" icon="arrow_forward" icon-position="right">{{ auth()->check() ? 'Continue to checkout' : 'Sign up to continue' }}</x-ui.button>
+                <form method="POST" action="{{ route('checkout.store') }}">
+                    @csrf
+                    <x-ui.button type="submit" icon="arrow_forward" icon-position="right" loading-label="Preparing invoice…">{{ auth()->check() ? 'Continue to invoice' : 'Sign up to continue' }}</x-ui.button>
+                </form>
             @else
                 <p class="text-body-sm text-on-warning-container">Remove or update highlighted items before checkout.</p>
             @endif

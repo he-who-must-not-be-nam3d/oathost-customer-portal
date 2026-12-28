@@ -17,7 +17,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
 use Throwable;
 
 class CheckoutController extends Controller
@@ -31,7 +30,7 @@ class CheckoutController extends Controller
         private WhmcsOrderCreator $orders,
     ) {}
 
-    public function show(Request $request): View|RedirectResponse|Response
+    public function show(Request $request): RedirectResponse
     {
         $cartUser = $request->user() instanceof User ? $request->user() : null;
 
@@ -45,26 +44,7 @@ class CheckoutController extends Controller
             return $user;
         }
 
-        try {
-            [$currencyCode, $tlds, $products, $methods] = $this->loadContext($user);
-        } catch (Throwable $exception) {
-            Log::warning('Checkout context could not be loaded.', [
-                'user_id' => $user->getKey(),
-                'exception' => $exception::class,
-            ]);
-
-            return response()->view('checkout.unavailable', status: 503);
-        }
-
-        [$items, $hasErrors] = $this->validatedItems($user, $products, $currencyCode, $tlds);
-
-        return view('checkout.show', [
-            'items' => $items,
-            'currencyCode' => $currencyCode,
-            'methods' => $methods,
-            'nameservers' => $this->cart->nameservers($user),
-            'hasErrors' => $hasErrors,
-        ]);
+        return redirect()->route('cart.index');
     }
 
     public function store(Request $request): RedirectResponse|Response
@@ -138,7 +118,7 @@ class CheckoutController extends Controller
 
         if ($created->invoiceId !== null) {
             return redirect()
-                ->route('billing.invoices.pay', $created->invoiceId)
+                ->route('billing.invoices.show', ['invoice' => $created->invoiceId])
                 ->with('status', 'Your order has been placed. Review and pay the invoice below.');
         }
 
@@ -152,11 +132,25 @@ class CheckoutController extends Controller
      */
     private function loadContext(User $user): array
     {
+        $currencyCode = $this->customers->customerSummary($user->whmcs_customer_id)->currencyCode;
+        $products = $this->store->products();
+        $methods = $this->payments->methods();
+
+        try {
+            $tlds = $this->store->tldPricing($user->whmcs_customer_id);
+        } catch (Throwable $exception) {
+            Log::notice('TLD pricing could not be loaded during checkout; existing-domain hosting remains available.', [
+                'user_id' => $user->getKey(),
+                'exception' => $exception::class,
+            ]);
+            $tlds = [];
+        }
+
         return [
-            $this->customers->customerSummary($user->whmcs_customer_id)->currencyCode,
-            $this->store->tldPricing($user->whmcs_customer_id),
-            $this->store->products(),
-            $this->payments->methods(),
+            $currencyCode,
+            $tlds,
+            $products,
+            $methods,
         ];
     }
 
@@ -221,17 +215,19 @@ class CheckoutController extends Controller
                         'config_options' => $line['config_options'] ?? [],
                         'custom_fields' => $line['custom_fields'] ?? [],
                     ], $product, $currencyCode, $tlds);
-                    $price = $product->pricesFor($currencyCode)[$selection['billing_cycle']] ?? null;
+                    $price = $product->purchasePricesFor($currencyCode)[$selection['billing_cycle']] ?? null;
 
-                    if (in_array($selection['domain_type'], ['register', 'transfer'], true)) {
+                    if (in_array($selection['domain_type'], ['register', 'transfer', 'owndomain'], true)) {
                         try {
                             $isAvailable = $this->store->domainAvailable($selection['domain_name']);
                             $expectsAvailable = $selection['domain_type'] === 'register';
 
                             if ($isAvailable !== $expectsAvailable) {
-                                $error = $expectsAvailable
-                                    ? 'This domain is no longer available. Choose another domain.'
-                                    : 'This domain no longer appears to be registered for transfer.';
+                                $error = match ($selection['domain_type']) {
+                                    'register' => 'This domain is no longer available. Choose another domain.',
+                                    'transfer' => 'This domain no longer appears to be registered for transfer.',
+                                    default => 'This domain no longer appears to be registered. Verify it or choose another domain.',
+                                };
                                 $hasErrors = true;
                             }
                         } catch (Throwable $exception) {

@@ -38,7 +38,7 @@ class LoginService
         }
 
         if ($request->session()->pull('portal.checkout.continue', false)) {
-            return redirect()->route('checkout.show');
+            return redirect()->route('cart.index');
         }
 
         return redirect()->intended(route('dashboard'));
