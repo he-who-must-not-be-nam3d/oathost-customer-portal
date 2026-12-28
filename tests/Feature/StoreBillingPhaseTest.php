@@ -26,6 +26,7 @@ class StoreBillingPhaseTest extends TestCase
             'whmcs.api_identifier' => 'identifier',
             'whmcs.api_secret' => 'secret',
         ]);
+        Cache::flush();
     }
 
     public function test_store_cache_dtos_are_allowed_by_the_cache_serialization_policy(): void
@@ -85,9 +86,17 @@ class StoreBillingPhaseTest extends TestCase
             ->assertOk()
             ->assertSee('Backups')
             ->assertSee('Website purpose')
-            ->assertSee('Register a new domain')
+            ->assertSee('Every hosting plan needs a domain')
+            ->assertSee('data-domain-availability-form', false)
+            ->assertDontSee('No domain')
             ->assertSee(route('cart.store', 11), false)
             ->assertDontSee('WHMCS');
+
+        $this->actingAs($user)
+            ->getJson(route('store.domain-availability', ['domain_name' => 'example.com']))
+            ->assertOk()
+            ->assertJsonPath('available', true)
+            ->assertJsonPath('can_register', true);
 
         $this->actingAs($user)
             ->post('/cart/11', [
@@ -109,22 +118,16 @@ class StoreBillingPhaseTest extends TestCase
             ->assertSee('New registration')
             ->assertSee('Daily')
             ->assertSee('Portfolio site')
-            ->assertSee(route('checkout.show'), false)
+            ->assertSee(route('checkout.store'), false)
             ->assertDontSee('WHMCS');
 
         $this->actingAs($user)
             ->get('/checkout')
-            ->assertOk()
-            ->assertSee('Order summary')
-            ->assertSee('Business Hosting')
-            ->assertSee('example.com')
-            ->assertSee('PayPal')
-            ->assertSee('Place order')
-            ->assertDontSee('WHMCS');
+            ->assertRedirect(route('cart.index'));
 
         $this->actingAs($user)
             ->post('/checkout')
-            ->assertRedirect(route('billing.invoices.pay', 4007))
+            ->assertRedirect(route('billing.invoices.show', ['invoice' => 4007]))
             ->assertSessionHas('status');
 
         $this->assertFalse(session()->has('portal.cart.1001'));
@@ -167,10 +170,12 @@ class StoreBillingPhaseTest extends TestCase
             ->assertSee('Outstanding balance')
             ->assertSee('Business Hosting - Monthly')
             ->assertSee('Subtotal')
-            ->assertSee('Pay invoice')
-            ->assertSee('Download invoice')
-            ->assertSee(route('billing.invoices.pay', 4001), false)
-            ->assertSee(route('billing.invoices.download', 4001), false)
+            ->assertSee('Print invoice')
+            ->assertSee('Pay with M-Pesa')
+            ->assertSee('Pay with Card')
+            ->assertDontSee('Pay invoice')
+            ->assertDontSee('Download invoice')
+            ->assertSee(route('billing.invoices.pay.initiate', ['invoice' => 4001]), false)
             ->assertDontSee('viewinvoice.php', false)
             ->assertDontSee('dl.php', false)
             ->assertDontSee('WHMCS');
@@ -179,8 +184,11 @@ class StoreBillingPhaseTest extends TestCase
             ->get('/invoices/4005')
             ->assertOk()
             ->assertSee('Paid')
-            ->assertSee('Download invoice')
+            ->assertSee('Print invoice')
             ->assertDontSee('Pay invoice')
+            ->assertDontSee('Download invoice')
+            ->assertDontSee('Pay with M-Pesa')
+            ->assertDontSee('Pay with Card')
             ->assertDontSee('WHMCS');
 
         $this->actingAs($user)
@@ -266,6 +274,12 @@ class StoreBillingPhaseTest extends TestCase
             ->assertSessionHasErrors('config_options.1');
 
         $this->actingAs($user)
+            ->getJson(route('store.domain-availability', ['domain_name' => 'taken.com']))
+            ->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('can_transfer', true);
+
+        $this->actingAs($user)
             ->from('/store/11')
             ->post('/cart/11', [
                 'billing_cycle' => 'monthly',
@@ -342,16 +356,8 @@ class StoreBillingPhaseTest extends TestCase
         ])->assertRedirect($searchUrl);
 
         $this->get($searchUrl)
-            ->assertOk()
-            ->assertSee('This domain is available to register.')
-            ->assertSee('Add domain to cart');
-
-        $this->post(route('domain-order.add'), [
-            'domain_name' => 'fresh.example.com',
-            'domain_type' => 'register',
-            'regperiod' => 1,
-        ])->assertRedirect(route('cart.index'))
-            ->assertSessionHasNoErrors();
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHas('status', 'fresh.example.com was added to your cart for 1 year.');
 
         $this->get(route('cart.index'))
             ->assertOk()
@@ -359,7 +365,7 @@ class StoreBillingPhaseTest extends TestCase
             ->assertSee('Domain registration')
             ->assertSee("Leave all fields blank to use the provider's default nameservers.");
 
-        $this->get(route('checkout.show'))
+        $this->post(route('checkout.store'))
             ->assertRedirect(route('register'))
             ->assertSessionHas('portal.checkout.continue', true)
             ->assertSessionHas('portal.cart.lines');
@@ -376,10 +382,15 @@ class StoreBillingPhaseTest extends TestCase
         $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
 
         $this->actingAs($user)
-            ->post(route('domain-order.add'), [
+            ->get(route('domain-order.show', [
                 'domain_name' => 'fresh.example.com',
                 'domain_type' => 'register',
-                'regperiod' => 1,
+            ]))
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHas('status', 'fresh.example.com was added to your cart for 1 year.');
+
+        $this->actingAs($user)
+            ->put(route('cart.nameservers.update'), [
                 'ns1' => 'ns1.customer.example',
                 'ns2' => 'ns2.customer.example',
             ])
@@ -387,14 +398,14 @@ class StoreBillingPhaseTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->actingAs($user)
-            ->get(route('checkout.show'))
+            ->get(route('cart.index'))
             ->assertOk()
             ->assertSee('fresh.example.com')
             ->assertSee('ns1.customer.example');
 
         $this->actingAs($user)
             ->post(route('checkout.store'))
-            ->assertRedirect(route('billing.invoices.pay', 4007));
+            ->assertRedirect(route('billing.invoices.show', ['invoice' => 4007]));
 
         Http::assertSent(function ($request): bool {
             $data = $request->data();
@@ -408,6 +419,50 @@ class StoreBillingPhaseTest extends TestCase
                 && $data['nameserver2'] === 'ns2.customer.example'
                 && $data['paymentmethod'] === 'paypal';
         });
+    }
+
+    public function test_domain_transfer_uses_a_separate_epp_form_and_fixed_one_year_term(): void
+    {
+        $this->fakeWhmcsHttp();
+        $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
+
+        $this->actingAs($user)
+            ->get(route('domain-order.show', ['domain_type' => 'transfer']))
+            ->assertOk()
+            ->assertSee('Transfer your domain')
+            ->assertSee('Transfer authorization code')
+            ->assertDontSee('Registration term');
+
+        $this->actingAs($user)
+            ->getJson(route('store.domain-availability', ['domain_name' => 'taken.com']))
+            ->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('can_transfer', true);
+
+        $this->actingAs($user)
+            ->post(route('domain-order.add'), [
+                'domain_name' => 'taken.com',
+                'epp_code' => 'SECRET-TRANSFER-CODE',
+            ])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee('Domain transfer')
+            ->assertSee('1 year')
+            ->assertDontSee('SECRET-TRANSFER-CODE');
+
+        $this->actingAs($user)
+            ->post(route('checkout.store'))
+            ->assertRedirect(route('billing.invoices.show', ['invoice' => 4007]));
+
+        Http::assertSent(fn ($request): bool => ($request->data()['action'] ?? '') === 'AddOrder'
+            && ($request->data()['domain'] ?? null) === ['taken.com']
+            && ($request->data()['domaintype'] ?? null) === ['transfer']
+            && ($request->data()['regperiod'] ?? null) === [1]
+            && ($request->data()['eppcode'] ?? null) === ['SECRET-TRANSFER-CODE']);
     }
 
     public function test_existing_customer_sign_in_resumes_the_guest_checkout(): void
@@ -428,7 +483,7 @@ class StoreBillingPhaseTest extends TestCase
         ])->post(route('login.store'), [
             'email' => 'buyer@example.test',
             'password' => 'password',
-        ])->assertRedirect(route('checkout.show'))
+        ])->assertRedirect(route('cart.index'))
             ->assertSessionHas('portal.cart.lines', $guestCart);
     }
 

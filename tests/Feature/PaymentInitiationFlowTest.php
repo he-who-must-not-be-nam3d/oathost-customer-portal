@@ -199,18 +199,18 @@ class PaymentInitiationFlowTest extends TestCase
 
         $this->actingAs($user)
             ->post('/invoices/4005/pay', ['gateway' => 'paypal'])
-            ->assertRedirect(route('billing.invoices.pay', ['invoice' => 4005]))
+            ->assertRedirect(route('billing.invoices.show', ['invoice' => 4005]))
             ->assertSessionHasErrors('gateway');
 
         $this->actingAs($user)
             ->post('/invoices/4001/pay', ['gateway' => 'stripe'])
-            ->assertRedirect(route('billing.invoices.pay', ['invoice' => 4001]))
+            ->assertRedirect(route('billing.invoices.show', ['invoice' => 4001]))
             ->assertSessionHasErrors('gateway');
 
-        $this->from('/invoices/4001/pay')
+        $this->from('/invoices/4001')
             ->actingAs($user)
             ->post('/invoices/4001/pay', ['gateway' => 'Invalid Gateway!'])
-            ->assertRedirect(route('billing.invoices.pay', ['invoice' => 4001]))
+            ->assertRedirect(route('billing.invoices.show', ['invoice' => 4001]))
             ->assertSessionHasErrors('gateway');
 
         $otherUser = User::factory()->provisioned()->create(['whmcs_customer_id' => 1002]);
@@ -235,7 +235,7 @@ class PaymentInitiationFlowTest extends TestCase
         $response = $this->actingAs($user)
             ->post('/invoices/4001/pay', ['gateway' => 'paypal']);
 
-        $response->assertRedirect(route('billing.invoices.pay', ['invoice' => 4001]));
+        $response->assertRedirect(route('billing.invoices.show', ['invoice' => 4001]));
         $response->assertSessionHasErrors('gateway');
         $response->assertSessionMissing('payments.attempts');
 
