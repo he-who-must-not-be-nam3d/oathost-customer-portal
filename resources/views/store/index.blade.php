@@ -17,7 +17,7 @@
     @else
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             @foreach ($products as $product)
-                @php($prices = $product->pricesFor($currencyCode))
+                @php($prices = $product->purchasePricesFor($currencyCode))
                 <x-ui.card class="flex h-full flex-col">
                     <div>
                         <p class="font-label text-label-md uppercase tracking-wide text-on-surface-variant">{{ ucfirst($product->type) }}</p>
@@ -37,7 +37,13 @@
                             @endforeach
                         </ul>
                     @else
-                        <p class="mt-4 flex-1 text-body-sm text-on-warning-container">Pricing for your billing currency ({{ $currencyCode ?: 'unknown' }}) is not available here. Contact support if you need help with pricing.</p>
+                        <p class="mt-4 flex-1 text-body-sm text-on-warning-container">
+                            @if ($product->isSharedHosting())
+                                Annual pricing for your billing currency ({{ $currencyCode ?: 'unknown' }}) is not configured. Contact support for help.
+                            @else
+                                Pricing for your billing currency ({{ $currencyCode ?: 'unknown' }}) is not available here. Contact support if you need help with pricing.
+                            @endif
+                        </p>
                     @endif
 
                     <x-ui.button href="{{ route('store.show', $product->id) }}" class="mt-5 w-fit" icon="arrow_forward" icon-position="right">View plan</x-ui.button>

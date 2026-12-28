@@ -7,6 +7,7 @@ use App\Integrations\WHMCS\DTOs\TldPricing;
 use App\Integrations\WHMCS\WhmcsDashboardReader;
 use App\Integrations\WHMCS\WhmcsStoreReader;
 use App\Models\User;
+use App\Services\Store\DomainAvailabilityService;
 use App\Services\Store\PortalCart;
 use App\Services\Store\StoreSelectionValidator;
 use DomainException;
@@ -22,6 +23,7 @@ class CartController extends Controller
 {
     public function __construct(
         private PortalCart $cart,
+        private DomainAvailabilityService $availability,
         private StoreSelectionValidator $validator,
         private WhmcsStoreReader $store,
         private WhmcsDashboardReader $customers,
@@ -34,7 +36,6 @@ class CartController extends Controller
 
         try {
             $products = $this->store->products();
-            $tlds = $this->store->tldPricing($clientId);
             $currencyCode = $this->currencyCode($user, $clientId);
         } catch (Throwable $exception) {
             Log::warning('Cart catalog could not be loaded.', [
@@ -43,6 +44,16 @@ class CartController extends Controller
             ]);
 
             return response()->view('cart.unavailable', status: 503);
+        }
+
+        try {
+            $tlds = $this->store->tldPricing($clientId);
+        } catch (Throwable $exception) {
+            Log::notice('TLD pricing could not be loaded while refreshing the cart.', [
+                'user_id' => $user?->getKey(),
+                'exception' => $exception::class,
+            ]);
+            $tlds = [];
         }
 
         $productsById = collect($products)->keyBy('id');
@@ -75,7 +86,7 @@ class CartController extends Controller
             } else {
                 try {
                     $selection = $this->validator->validate($this->inputFromLine($line), $product, $currencyCode, $tlds);
-                    $price = $product->pricesFor($currencyCode)[$selection['billing_cycle']] ?? null;
+                    $price = $product->purchasePricesFor($currencyCode)[$selection['billing_cycle']] ?? null;
 
                     if ($selection['tld'] !== null && $selection['regperiod'] !== null) {
                         $domainPrice = $this->domainPrice($selection, $tlds);
@@ -111,7 +122,6 @@ class CartController extends Controller
 
         try {
             $storeProduct = $this->store->product($product);
-            $tlds = $this->store->tldPricing($clientId);
             $currencyCode = $this->currencyCode($user, $clientId);
         } catch (Throwable $exception) {
             Log::warning('Store product could not be loaded for cart.', [
@@ -123,6 +133,17 @@ class CartController extends Controller
             return response()->view('store.unavailable', status: 503);
         }
 
+        try {
+            $tlds = $this->store->tldPricing($clientId);
+        } catch (Throwable $exception) {
+            Log::notice('TLD pricing could not be loaded while adding a hosting plan.', [
+                'user_id' => $user?->getKey(),
+                'product_id' => $product,
+                'exception' => $exception::class,
+            ]);
+            $tlds = [];
+        }
+
         abort_if($storeProduct === null, 404);
 
         try {
@@ -131,25 +152,10 @@ class CartController extends Controller
             return back()->withErrors($exception->errors())->withInput($request->except('epp_code'));
         }
 
-        if (in_array($selection['domain_type'], ['register', 'transfer'], true)) {
-            try {
-                $isAvailable = $this->store->domainAvailable($selection['domain_name']);
-            } catch (Throwable $exception) {
-                Log::notice('Domain availability could not be checked before adding a product to the cart.', [
-                    'user_id' => $user?->getKey(),
-                    'domain_type' => $selection['domain_type'],
-                    'exception' => $exception::class,
-                ]);
-
-                return back()->withErrors(['domain_name' => 'Domain availability could not be checked. Please try again.'])->withInput($request->except('epp_code'));
-            }
-
-            if (($selection['domain_type'] === 'register' && ! $isAvailable)
-                || ($selection['domain_type'] === 'transfer' && $isAvailable)) {
+        if (in_array($selection['domain_type'], ['register', 'transfer', 'owndomain'], true)) {
+            if (! $this->availability->confirms($selection['domain_name'], $user, $selection['domain_type'])) {
                 return back()->withErrors([
-                    'domain_name' => $selection['domain_type'] === 'register'
-                        ? 'This domain is already registered. Choose another domain or select transfer.'
-                        : 'This domain appears to be available, so it cannot be transferred. Choose registration instead.',
+                    'domain_name' => 'Check domain availability again before adding it to your cart.',
                 ])->withInput($request->except('epp_code'));
             }
         }

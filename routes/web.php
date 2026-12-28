@@ -113,6 +113,10 @@ Route::post('/order/domain/add', [OrderDomainController::class, 'addToCart'])
     ->middleware('throttle:10,1')
     ->name('domain-order.add');
 
+Route::get('/store/domain-availability', [OrderDomainController::class, 'checkAvailability'])
+    ->middleware('throttle:domain-availability')
+    ->name('store.domain-availability');
+
 Route::get('/store', [StoreController::class, 'index'])->middleware('throttle:60,1')->name('store.index');
 Route::get('/store/{product}', [StoreController::class, 'show'])->middleware('throttle:60,1')
     ->whereNumber('product')

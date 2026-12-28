@@ -60,9 +60,10 @@ class WhmcsOrderCreator
             $parameters['qty'][] = max(1, (int) ($line['quantity'] ?? 1));
             $parameters['domain'][] = (string) ($line['domain_name'] ?? '');
             $parameters['billingcycle'][] = (string) $line['billing_cycle'];
-            $parameters['domaintype'][] = (string) ($line['domain_type'] ?? '');
+            $domainType = (string) ($line['domain_type'] ?? '');
+            $parameters['domaintype'][] = in_array($domainType, ['register', 'transfer'], true) ? $domainType : '';
             $parameters['regperiod'][] = (int) ($line['regperiod'] ?? 0);
-            $parameters['eppcode'][] = ($line['domain_type'] ?? null) === 'transfer' ? (string) ($line['epp_code'] ?? '') : '';
+            $parameters['eppcode'][] = $domainType === 'transfer' ? (string) ($line['epp_code'] ?? '') : '';
             $parameters['configoptions'][] = base64_encode(serialize($line['config_options'] ?? []));
             $parameters['customfields'][] = base64_encode(serialize($line['custom_fields'] ?? []));
         }

@@ -17,7 +17,13 @@ class StoreSelectionValidator
      */
     public function validate(array $input, StoreProduct $product, string $currencyCode, array $tlds): array
     {
-        $cycles = array_keys($product->pricesFor($currencyCode));
+        $prices = $product->purchasePricesFor($currencyCode);
+        $cycles = array_keys($prices);
+
+        if ($product->isSharedHosting()) {
+            $input['billing_cycle'] = 'annually';
+        }
+
         $domainName = null;
         $domainType = null;
         $tld = null;
@@ -28,7 +34,7 @@ class StoreSelectionValidator
         $validator = Validator::make($input, [
             'billing_cycle' => ['required', 'string', Rule::in($cycles)],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:10'],
-            'domain_option' => ['required', 'string', Rule::in(['none', 'owndomain', 'register', 'transfer'])],
+            'domain_option' => ['required', 'string', Rule::in(['register', 'transfer', 'owndomain'])],
             'domain_name' => ['nullable', 'string', 'max:253'],
             'epp_code' => ['nullable', 'string', 'max:255'],
             'config_options' => ['nullable', 'array'],
@@ -48,7 +54,7 @@ class StoreSelectionValidator
         ): void {
             $domainOption = (string) ($input['domain_option'] ?? 'none');
 
-            if (in_array($domainOption, ['owndomain', 'register', 'transfer'], true)) {
+            if (in_array($domainOption, ['register', 'transfer', 'owndomain'], true)) {
                 $candidate = strtolower(trim((string) ($input['domain_name'] ?? '')));
 
                 if ($candidate === '') {
@@ -58,7 +64,9 @@ class StoreSelectionValidator
                 } else {
                     $domainName = $candidate;
 
-                    if (in_array($domainOption, ['register', 'transfer'], true)) {
+                    if ($domainOption === 'owndomain') {
+                        $domainType = 'owndomain';
+                    } else {
                         $matchingTld = $this->matchingTld($candidate, $tlds);
 
                         if ($matchingTld === null) {
@@ -69,9 +77,14 @@ class StoreSelectionValidator
                             $validator->errors()->add('domain_name', 'This extension is not available for transfer.');
                         } else {
                             $prices = $domainOption === 'register' ? $matchingTld->registration : $matchingTld->transfer;
-                            $tld = $matchingTld->tld;
-                            $domainType = $domainOption;
-                            $regperiod = array_key_first($prices);
+
+                            if (! array_key_exists(1, $prices)) {
+                                $validator->errors()->add('domain_name', 'This extension does not have a one-year registration or transfer price.');
+                            } else {
+                                $tld = $matchingTld->tld;
+                                $domainType = $domainOption;
+                                $regperiod = 1;
+                            }
                         }
                     }
                 }

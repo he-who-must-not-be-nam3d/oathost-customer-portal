@@ -34,4 +34,23 @@ final readonly class StoreProduct
 
         return $this->pricing['*'] ?? [];
     }
+
+    public function isSharedHosting(): bool
+    {
+        return strtolower($this->type) === 'hostingaccount';
+    }
+
+    /**
+     * @return array<string, ProductPrice>
+     */
+    public function purchasePricesFor(string $currencyCode): array
+    {
+        $prices = $this->pricesFor($currencyCode);
+
+        if (! $this->isSharedHosting()) {
+            return $prices;
+        }
+
+        return isset($prices['annually']) ? ['annually' => $prices['annually']] : [];
+    }
 }

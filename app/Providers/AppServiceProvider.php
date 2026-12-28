@@ -111,6 +111,18 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('google', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
 
+        RateLimiter::for('domain-availability', function (Request $request) {
+            $userId = $request->user()?->getAuthIdentifier() ?? 'guest';
+
+            return Limit::perMinute(20)->by($userId.'|'.$request->ip());
+        });
+
+        RateLimiter::for('payment-initiation', function (Request $request) {
+            $actor = $request->user()?->getAuthIdentifier() ?? $request->ip();
+
+            return Limit::perMinute(30)->by($actor.'|'.$request->route('invoice'));
+        });
+
         RateLimiter::for('whmcs-hook', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
     }
 }
