@@ -15,7 +15,11 @@ class AccountSetupController extends Controller
         $user = $request->user();
 
         if ($user->isProvisioned()) {
-            return redirect()->route('dashboard');
+            $destination = $request->session()->pull('portal.checkout.continue', false)
+                ? route('checkout.show')
+                : route('dashboard');
+
+            return redirect()->to($destination);
         }
 
         if (! $user->hasCompletedAccountDetails()) {

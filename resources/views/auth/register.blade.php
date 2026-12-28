@@ -1,4 +1,8 @@
 <x-layouts::auth title="Create your account" heading="Create your account" description="One account for your services. We will finish setting it up after you verify your email.">
+    @if (session('portal.checkout.continue'))
+        <x-ui.alert tone="info">Create your account to continue checkout. After email verification and account setup, we will return you to your order.</x-ui.alert>
+    @endif
+
     <x-form.error-summary />
 
     <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-4">

@@ -53,6 +53,8 @@ Payment return/cancel paths are configurable through `PAYMENT_RETURN_PATH` and `
 
 ## Signed WHMCS payment adapter
 
+For the production setup sequence and a field-by-field guide to `PAYMENT_ADAPTER_*`, `PAYMENT_RETURN_PATH`, `PAYMENT_CANCEL_PATH`, `WHMCS_CONNECT_TIMEOUT` and `WHMCS_TIMEOUT`, see [Payment gateway setup: WHMCS and the portal](17-payment-gateway-whmcs-portal-setup.md).
+
 Phases 1–3 added the gateway-agnostic payment handoff boundary, connected it to the portal pay page and awaiting-payment flow, and bundled a manual `banktransfer` adapter. No online provider adapter, redirect checkout or provider credentials are implemented or configured yet.
 
 **Portal side**

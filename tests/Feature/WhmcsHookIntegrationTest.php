@@ -82,7 +82,7 @@ class WhmcsHookIntegrationTest extends TestCase
         $signature = hash_hmac('sha256', $timestamp."\n".$body, (string) config('whmcs.hook_secret'));
 
         $this->withoutVite()
-            ->get('/')
+            ->get('/test-livewire')
             ->assertOk()
             ->assertHeader('Content-Security-Policy')
             ->assertHeader('X-Frame-Options', 'DENY');

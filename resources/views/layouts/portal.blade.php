@@ -38,8 +38,10 @@
         x-on:resize.window="if (window.innerWidth >= 1024) { mobileNavOpen = false }"
         class="flex min-h-screen bg-surface"
     >
-        <x-portal.sidebar />
-        <x-portal.mobile-nav />
+        @auth
+            <x-portal.sidebar />
+            <x-portal.mobile-nav />
+        @endauth
 
         <div class="flex min-w-0 flex-1 flex-col">
             <x-portal.topbar :title="$title" />
@@ -56,9 +58,17 @@
             && $globalLoaderUser->hasVerifiedEmail()
             && ! $globalLoaderUser->isProvisioned()
             && $globalLoaderUser->hasCompletedAccountDetails();
+        $globalLoaderRedirectUrl = route('dashboard');
+
+        if ($showGlobalLoader && session('portal.checkout.continue', false)) {
+            $globalLoaderRedirectUrl = route('checkout.show');
+        }
     @endphp
 
     @if ($showGlobalLoader)
-        <x-portal.global-loader :failed="$globalLoaderUser->whmcs_provisioning_status === \App\Enums\ProvisioningStatus::Failed" />
+        <x-portal.global-loader
+            :failed="$globalLoaderUser->whmcs_provisioning_status === \App\Enums\ProvisioningStatus::Failed"
+            :redirect-url="$globalLoaderRedirectUrl"
+        />
     @endif
 </x-layouts::base>

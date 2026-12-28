@@ -271,7 +271,7 @@ class StoreBillingPhaseTest extends TestCase
                 'billing_cycle' => 'monthly',
                 'quantity' => 1,
                 'domain_option' => 'transfer',
-                'domain_name' => 'example.com',
+                'domain_name' => 'taken.com',
                 'epp_code' => 'SECRET-EPP-CODE',
                 'config_options' => [1 => '2'],
                 'custom_fields' => [8 => 'Migrating an existing site'],
@@ -282,7 +282,7 @@ class StoreBillingPhaseTest extends TestCase
         $this->actingAs($user)
             ->get('/cart')
             ->assertOk()
-            ->assertSee('Transfer: example.com')
+            ->assertSee('Transfer: taken.com')
             ->assertSee('Weekly')
             ->assertDontSee('SECRET-EPP-CODE');
     }
@@ -320,6 +320,116 @@ class StoreBillingPhaseTest extends TestCase
             ->assertSessionHasErrors('cart');
 
         Http::assertNotSent(fn ($request): bool => ($request->data()['action'] ?? '') === 'AddOrder');
+    }
+
+    public function test_guest_can_search_add_and_review_a_domain_before_being_asked_to_register_at_checkout(): void
+    {
+        $this->fakeWhmcsHttp();
+
+        $this->get(route('domain-order.show'))
+            ->assertOk()
+            ->assertSee('Search domain availability')
+            ->assertSee('Order a domain');
+
+        $searchUrl = route('domain-order.show', [
+            'domain_name' => 'fresh.example.com',
+            'domain_type' => 'register',
+        ]);
+
+        $this->post(route('domain-order.check'), [
+            'domain_name' => 'fresh.example.com',
+            'domain_type' => 'register',
+        ])->assertRedirect($searchUrl);
+
+        $this->get($searchUrl)
+            ->assertOk()
+            ->assertSee('This domain is available to register.')
+            ->assertSee('Add domain to cart');
+
+        $this->post(route('domain-order.add'), [
+            'domain_name' => 'fresh.example.com',
+            'domain_type' => 'register',
+            'regperiod' => 1,
+        ])->assertRedirect(route('cart.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee('fresh.example.com')
+            ->assertSee('Domain registration')
+            ->assertSee("Leave all fields blank to use the provider's default nameservers.");
+
+        $this->get(route('checkout.show'))
+            ->assertRedirect(route('register'))
+            ->assertSessionHas('portal.checkout.continue', true)
+            ->assertSessionHas('portal.cart.lines');
+
+        Http::assertSent(fn ($request): bool => ($request->data()['action'] ?? '') === 'DomainWhois'
+            && ($request->data()['domain'] ?? '') === 'fresh.example.com');
+        Http::assertSent(fn ($request): bool => ($request->data()['action'] ?? '') === 'GetTLDPricing'
+            && ! array_key_exists('clientid', $request->data()));
+    }
+
+    public function test_provisioned_customer_can_checkout_domain_only_order_with_custom_nameservers(): void
+    {
+        $this->fakeWhmcsHttp();
+        $user = User::factory()->provisioned()->create(['whmcs_customer_id' => 1001]);
+
+        $this->actingAs($user)
+            ->post(route('domain-order.add'), [
+                'domain_name' => 'fresh.example.com',
+                'domain_type' => 'register',
+                'regperiod' => 1,
+                'ns1' => 'ns1.customer.example',
+                'ns2' => 'ns2.customer.example',
+            ])
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->get(route('checkout.show'))
+            ->assertOk()
+            ->assertSee('fresh.example.com')
+            ->assertSee('ns1.customer.example');
+
+        $this->actingAs($user)
+            ->post(route('checkout.store'))
+            ->assertRedirect(route('billing.invoices.pay', 4007));
+
+        Http::assertSent(function ($request): bool {
+            $data = $request->data();
+
+            return ($data['action'] ?? '') === 'AddOrder'
+                && ! array_key_exists('pid', $data)
+                && $data['domain'] === ['fresh.example.com']
+                && $data['domaintype'] === ['register']
+                && $data['regperiod'] === [1]
+                && $data['nameserver1'] === 'ns1.customer.example'
+                && $data['nameserver2'] === 'ns2.customer.example'
+                && $data['paymentmethod'] === 'paypal';
+        });
+    }
+
+    public function test_existing_customer_sign_in_resumes_the_guest_checkout(): void
+    {
+        $user = User::factory()->provisioned()->create(['email' => 'buyer@example.test']);
+        $guestCart = [[
+            'line_id' => '11111111-1111-1111-1111-111111111111',
+            'type' => 'domain',
+            'domain_name' => 'fresh.example.com',
+            'domain_type' => 'register',
+            'regperiod' => 1,
+            'epp_code' => null,
+        ]];
+
+        $this->withSession([
+            'portal.checkout.continue' => true,
+            'portal.cart.lines' => $guestCart,
+        ])->post(route('login.store'), [
+            'email' => 'buyer@example.test',
+            'password' => 'password',
+        ])->assertRedirect(route('checkout.show'))
+            ->assertSessionHas('portal.cart.lines', $guestCart);
     }
 
     public function test_store_unavailable_state_returns_its_intended_service_unavailable_response(): void

@@ -5,6 +5,10 @@
         <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
     @endif
 
+    @if (session('portal.checkout.continue'))
+        <x-ui.alert tone="info">Sign in to continue checkout. If your account still needs setup, we will return you to your order when it is ready.</x-ui.alert>
+    @endif
+
     <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-4">
         @csrf
         <x-form.input name="email" label="Email address" type="email" icon="mail" required autofocus autocomplete="email" />

@@ -20,6 +20,8 @@ use App\Integrations\WHMCS\DTOs\SupportTicketAttachment;
 use App\Integrations\WHMCS\DTOs\SupportTicketDetails;
 use App\Integrations\WHMCS\DTOs\SupportTicketReply;
 use App\Integrations\WHMCS\DTOs\TldPricing;
+use App\Integrations\WHMCS\DTOs\WhmcsClientPage;
+use App\Integrations\WHMCS\DTOs\WhmcsClientRecord;
 use App\Integrations\WHMCS\DTOs\WhmcsOrder;
 use Carbon\CarbonImmutable;
 use Throwable;
@@ -65,6 +67,49 @@ class WhmcsResponseMapper
             status: $this->text($client['status'] ?? null) ?: 'Unknown',
             currencyCode: $this->text($client['currency_code'] ?? null),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function whmcsClientPage(array $data): WhmcsClientPage
+    {
+        $records = $this->records($data, 'clients', 'client', 'GetClients');
+        $totalResults = $this->integer($data['totalresults'] ?? count($records));
+
+        if ($totalResults === null || $totalResults < count($records)) {
+            throw WhmcsApiException::invalidResponse('GetClients', 'total results');
+        }
+
+        $clients = [];
+
+        foreach ($records as $record) {
+            $id = $this->integer($record['id'] ?? $record['client_id'] ?? $record['clientid'] ?? null);
+
+            if ($id === null || $id <= 0) {
+                throw WhmcsApiException::invalidResponse('GetClients', 'client ID');
+            }
+
+            $country = strtoupper($this->text($record['country'] ?? null));
+
+            $clients[] = new WhmcsClientRecord(
+                id: $id,
+                firstName: $this->text($record['firstname'] ?? null),
+                lastName: $this->text($record['lastname'] ?? null),
+                companyName: $this->nullableText($record['companyname'] ?? null),
+                email: $this->text($record['email'] ?? null),
+                status: $this->text($record['status'] ?? null),
+                address1: $this->nullableText($record['address1'] ?? null),
+                address2: $this->nullableText($record['address2'] ?? null),
+                city: $this->nullableText($record['city'] ?? null),
+                state: $this->nullableText($record['state'] ?? null),
+                postcode: $this->nullableText($record['postcode'] ?? null),
+                country: strlen($country) === 2 ? $country : null,
+                phoneNumber: $this->nullableText($record['phonenumber'] ?? null),
+            );
+        }
+
+        return new WhmcsClientPage($clients, $totalResults);
     }
 
     /**
@@ -272,6 +317,21 @@ class WhmcsResponseMapper
         usort($tlds, static fn (TldPricing $left, TldPricing $right): int => strcmp($left->tld, $right->tld));
 
         return $tlds;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function tldCurrencyCode(array $data): string
+    {
+        $currency = $data['currency'] ?? null;
+        $code = is_array($currency) ? strtoupper($this->text($currency['code'] ?? null)) : '';
+
+        if (! preg_match('/^[A-Z]{3}$/', $code)) {
+            throw WhmcsApiException::invalidResponse('GetTLDPricing', 'currency code');
+        }
+
+        return $code;
     }
 
     /**

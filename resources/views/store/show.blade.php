@@ -2,7 +2,7 @@
     <x-ui.page-header
         :title="$storeProduct->name"
         :description="$storeProduct->description !== '' ? $storeProduct->description : 'Configure your hosting plan and add it to the cart.'"
-        :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Hosting plans', 'url' => route('store.index')], ['label' => $storeProduct->name]]"
+        :breadcrumbs="[['label' => 'Hosting plans', 'url' => route('store.index')], ['label' => $storeProduct->name]]"
     />
 
     @php

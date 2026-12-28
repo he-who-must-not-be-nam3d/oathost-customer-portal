@@ -20,13 +20,19 @@
                 <div class="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                     <div class="min-w-0">
                         <p class="font-label text-title-sm text-on-surface">
-                            {{ $item['product']?->name ?? 'Product unavailable' }}
-                            @if ($item['selection'])
+                            @if ($item['type'] === 'domain')
+                                {{ $item['selection']['domain_name'] }}
+                            @else
+                                {{ $item['product']?->name ?? 'Product unavailable' }}
+                            @endif
+                            @if ($item['type'] === 'product' && $item['selection'])
                                 <span class="font-normal text-on-surface-variant">× {{ $item['selection']['quantity'] }}</span>
                             @endif
                         </p>
                         <p class="mt-0.5 text-body-sm text-on-surface-variant">
-                            @if ($item['selection'])
+                            @if ($item['type'] === 'domain')
+                                {{ $item['selection']['domain_type'] === 'register' ? 'Registration' : 'Transfer' }} · {{ $item['selection']['regperiod'] }} {{ (int) $item['selection']['regperiod'] === 1 ? 'year' : 'years' }}
+                            @elseif ($item['selection'])
                                 {{ $item['price']?->cycleLabel ?? $item['selection']['billing_cycle'] }}
                                 @if ($item['selection']['domain_name'])
                                     · {{ $item['selection']['domain_name'] }}
@@ -43,7 +49,11 @@
                         @endif
                     </div>
                     <p class="font-label text-title-sm text-on-surface">
-                        {{ $item['price']?->formattedAmount() ?? '—' }}
+                        @if ($item['type'] === 'domain')
+                            {{ $item['domain_price'] !== null ? number_format((float) $item['domain_price'], 2).' '.$currencyCode : '—' }}
+                        @else
+                            {{ $item['price']?->formattedAmount() ?? '—' }}
+                        @endif
                         @if ($item['price'] && $item['price']->formattedSetupFee() !== '')
                             <span class="block text-label-sm font-normal text-on-surface-variant">+ setup {{ $item['price']->formattedSetupFee() }}</span>
                         @endif
@@ -54,6 +64,21 @@
 
         <p class="mt-4 text-body-sm text-on-surface-variant">Taxes, configured option charges and any domain fees are confirmed when your order is placed.</p>
     </x-ui.card>
+
+    @if (count($nameservers) > 0)
+        <x-ui.card title="Nameservers" class="mt-5">
+            <p class="text-body-sm text-on-surface-variant">These nameservers will be applied to every domain in this order:</p>
+            <ul class="mt-2 list-inside list-disc text-body-sm text-on-surface">
+                @foreach ($nameservers as $nameserver)
+                    <li>{{ $nameserver }}</li>
+                @endforeach
+            </ul>
+        </x-ui.card>
+    @else
+        <x-ui.card title="Nameservers" class="mt-5">
+            <p class="text-body-sm text-on-surface-variant">No custom nameservers provided. Provider default nameservers will be used.</p>
+        </x-ui.card>
+    @endif
 
     <x-ui.card title="Payment" class="mt-5">
         @if (count($methods) === 0)

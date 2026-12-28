@@ -36,10 +36,10 @@ Shared anonymous Blade components live here (used as `<x-name />`).
 </x-layouts::auth>
 ```
 
-`x-portal.brand` defaults to an illustration plus the configured brand name and host. For a rectangular wordmark image without text, pass `logo`, `image-only`, and an accessible `logo-alt`:
+`x-portal.brand` uses the same rectangular transparent wordmark in both themes and adds no host caption. For a custom rectangular wordmark, pass `logo` and an accessible `logo-alt`:
 
 ```blade
-<x-portal.brand logo="images/wordmark.svg" image-only size="lg" logo-alt="Oathost" />
+<x-portal.brand logo="images/wordmark.svg" size="lg" logo-alt="Oathost" />
 ```
 
 ## Tables

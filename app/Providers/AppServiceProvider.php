@@ -93,6 +93,16 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        RateLimiter::for('portal-invitation', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+
+        RateLimiter::for('portal-invitation-code', function (Request $request) {
+            return Limit::perMinute(3)->by(hash('sha256', (string) $request->route('token')).'|'.$request->ip());
+        });
+
+        RateLimiter::for('portal-invitation-complete', function (Request $request) {
+            return Limit::perMinute(10)->by(hash('sha256', (string) $request->route('token')).'|'.$request->ip());
+        });
+
         RateLimiter::for('two-factor', function (Request $request) {
             $identifier = $request->session()->get('auth.two_factor_user_id', $request->ip());
 

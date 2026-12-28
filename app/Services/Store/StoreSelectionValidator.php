@@ -180,4 +180,54 @@ class StoreSelectionValidator
             ->sortByDesc(static fn (TldPricing $tld): int => strlen($tld->tld))
             ->first();
     }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<int, string>
+     *
+     * @throws ValidationException
+     */
+    public function validateNameservers(array $input): array
+    {
+        $hostname = '/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i';
+        $validator = Validator::make($input, [
+            'ns1' => ['nullable', 'string', 'max:253', 'regex:'.$hostname],
+            'ns2' => ['nullable', 'string', 'max:253', 'regex:'.$hostname],
+            'ns3' => ['nullable', 'string', 'max:253', 'regex:'.$hostname],
+            'ns4' => ['nullable', 'string', 'max:253', 'regex:'.$hostname],
+            'ns5' => ['nullable', 'string', 'max:253', 'regex:'.$hostname],
+        ]);
+
+        $validator->after(function ($validator) use ($input): void {
+            $values = array_map(
+                static fn (string $key): string => trim((string) ($input[$key] ?? '')),
+                ['ns1', 'ns2', 'ns3', 'ns4', 'ns5'],
+            );
+            $hasAnyNameserver = collect($values)->contains(static fn (string $value): bool => $value !== '');
+
+            if ($hasAnyNameserver && ($values[0] === '' || $values[1] === '')) {
+                $validator->errors()->add('ns1', 'Enter at least the first two nameservers, or leave all nameserver fields blank to use WHMCS defaults.');
+            }
+
+            foreach ($values as $index => $value) {
+                if ($value !== '' && collect(array_slice($values, 0, $index))->contains(static fn (string $prior): bool => $prior === '')) {
+                    $validator->errors()->add('ns'.($index + 1), 'Fill nameservers in order without leaving gaps.');
+                    break;
+                }
+            }
+        });
+
+        $validated = $validator->validate();
+        $nameservers = [];
+
+        foreach (['ns1', 'ns2', 'ns3', 'ns4', 'ns5'] as $key) {
+            $nameserver = strtolower(trim((string) ($validated[$key] ?? '')));
+
+            if ($nameserver !== '') {
+                $nameservers[] = $nameserver;
+            }
+        }
+
+        return $nameservers;
+    }
 }

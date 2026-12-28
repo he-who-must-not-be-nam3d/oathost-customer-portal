@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -114,7 +115,7 @@ REQUIRED_FILES = (
     "public/images/oathost-logo.png",
 )
 
-ROOT_EXPORT_ONLY_FILES = {"exportProject.py", "EXPORT_MANIFEST.json"}
+ROOT_EXPORT_ONLY_FILES = {"exportProject.py", "deployProject.py", "EXPORT_MANIFEST.json"}
 
 
 def configure_logging(verbose: bool = False) -> None:
@@ -390,6 +391,14 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, zipfile.BadZipFile) as error:
         LOG.error("Could not create verified ZIP: %s", error)
         return 1
+
+    deploy_script = root / "deployProject.py"
+
+    if deploy_script.is_file():
+        deploy_script_copy = output_directory / "deployProject.py"
+        shutil.copy2(deploy_script, deploy_script_copy)
+        os.chmod(deploy_script_copy, 0o755)
+        LOG.info("Deploy script copied beside ZIP: %s", deploy_script_copy)
 
     LOG.info("Verified ZIP created: %s (%.2f MiB)", archive_path, archive_path.stat().st_size / (1024 * 1024))
     return 0

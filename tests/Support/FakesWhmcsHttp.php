@@ -786,9 +786,23 @@ trait FakesWhmcsHttp
 
             $pids = $parameters['pid'] ?? [];
             $cycles = $parameters['billingcycle'] ?? [];
+            $domains = $parameters['domain'] ?? [];
 
-            if (! is_array($pids) || $pids === [] || ! is_array($cycles) || count($pids) !== count($cycles)) {
+            if (! is_array($pids)
+                || ! is_array($cycles)
+                || ! is_array($domains)
+                || ($pids === [] && $domains === [])
+                || ($pids !== [] && count($pids) !== count($cycles))) {
                 return ['result' => 'error', 'message' => 'Invalid order items'];
+            }
+
+            if ($domains !== [] && (
+                ! is_array($parameters['domaintype'] ?? null)
+                || ! is_array($parameters['regperiod'] ?? null)
+                || count($domains) !== count($parameters['domaintype'])
+                || count($domains) !== count($parameters['regperiod'])
+            )) {
+                return ['result' => 'error', 'message' => 'Invalid domain order items'];
             }
 
             return ['result' => 'success', 'orderid' => 7001, 'invoiceid' => 4007];
@@ -901,6 +915,11 @@ trait FakesWhmcsHttp
                 ),
                 'GetProducts' => $productsResponse($parameters),
                 'GetTLDPricing' => $tldResponse($parameters),
+                'DomainWhois' => [
+                    'result' => 'success',
+                    'status' => str_contains(strtolower((string) ($parameters['domain'] ?? '')), 'taken') ? 'unavailable' : 'available',
+                    'whois' => '',
+                ],
                 'GetInvoices' => $invoicesResponse($parameters),
                 'GetInvoice' => $invoiceResponse($parameters),
                 'GetOrders' => $list('orders', 'order', $filterRecords($orders, $parameters, 'id')),

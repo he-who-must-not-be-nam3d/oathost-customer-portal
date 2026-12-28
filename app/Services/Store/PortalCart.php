@@ -10,26 +10,43 @@ class PortalCart
 {
     public const MAX_LINES = 20;
 
+    private const LINES_KEY = 'portal.cart.lines';
+
+    private const NAMESERVERS_KEY = 'portal.cart.nameservers';
+
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function lines(User $user): array
+    public function lines(?User $user = null): array
     {
-        $lines = session($this->key($user), []);
+        if ($user !== null) {
+            $this->migrateLegacyLines($user);
+        }
+
+        $lines = session(self::LINES_KEY, []);
 
         if (! is_array($lines)) {
             return [];
         }
 
-        return array_values(array_filter($lines, static fn (mixed $line): bool => is_array($line) && isset($line['line_id'], $line['product_id'])));
+        return array_values(array_filter($lines, static fn (mixed $line): bool => is_array($line)
+            && isset($line['line_id'])
+            && (isset($line['product_id']) || ($line['type'] ?? null) === 'domain')));
     }
 
     /**
      * @param  array<string, mixed>  $line
      */
-    public function add(User $user, array $line): string
+    public function add(?User $user, array $line): string
     {
         $lines = $this->lines($user);
+
+        $isDomainOnlyLine = ($line['type'] ?? null) === 'domain';
+        $hasDomainOnlyLines = collect($lines)->contains(static fn (array $existing): bool => ($existing['type'] ?? null) === 'domain');
+
+        if ($lines !== [] && $isDomainOnlyLine !== $hasDomainOnlyLines) {
+            throw new DomainException('Standalone domain orders must be checked out separately from hosting plans.');
+        }
 
         if (count($lines) >= self::MAX_LINES) {
             throw new DomainException('Your cart can contain at most '.self::MAX_LINES.' items.');
@@ -37,12 +54,12 @@ class PortalCart
 
         $lineId = (string) Str::uuid();
         $lines[] = ['line_id' => $lineId, ...$line];
-        session()->put($this->key($user), $lines);
+        session()->put(self::LINES_KEY, $lines);
 
         return $lineId;
     }
 
-    public function remove(User $user, string $lineId): bool
+    public function remove(?User $user, string $lineId): bool
     {
         $lines = $this->lines($user);
         $remaining = array_values(array_filter(
@@ -54,22 +71,102 @@ class PortalCart
             return false;
         }
 
-        session()->put($this->key($user), $remaining);
+        session()->put(self::LINES_KEY, $remaining);
+
+        if ($remaining === []) {
+            session()->forget(self::NAMESERVERS_KEY);
+        }
 
         return true;
     }
 
-    public function clear(User $user): void
+    public function clear(?User $user = null): void
     {
-        session()->forget($this->key($user));
+        session()->forget([self::LINES_KEY, self::NAMESERVERS_KEY]);
+
+        if ($user !== null) {
+            session()->forget($this->legacyKey($user));
+        }
     }
 
-    public function count(User $user): int
+    /**
+     * @param  array<int, string>  $nameservers
+     */
+    public function setNameservers(?User $user, array $nameservers): void
+    {
+        if ($nameservers === []) {
+            session()->forget(self::NAMESERVERS_KEY);
+
+            return;
+        }
+
+        session()->put(self::NAMESERVERS_KEY, array_values($nameservers));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function nameservers(?User $user = null): array
+    {
+        $nameservers = session(self::NAMESERVERS_KEY, []);
+
+        if (! is_array($nameservers)) {
+            return [];
+        }
+
+        return array_values(array_filter($nameservers, static fn (mixed $nameserver): bool => is_string($nameserver) && $nameserver !== ''));
+    }
+
+    public function count(?User $user = null): int
     {
         return count($this->lines($user));
     }
 
-    private function key(User $user): string
+    private function migrateLegacyLines(User $user): void
+    {
+        $legacyKey = $this->legacyKey($user);
+        $legacyLines = session($legacyKey, []);
+
+        if (! is_array($legacyLines) || $legacyLines === []) {
+            return;
+        }
+
+        $currentLines = session(self::LINES_KEY, []);
+        $currentLines = is_array($currentLines) ? $currentLines : [];
+        $merged = [];
+        $seenLineIds = [];
+
+        foreach ([...$currentLines, ...$legacyLines] as $line) {
+            if (! is_array($line)
+                || ! isset($line['line_id'])
+                || (! isset($line['product_id']) && ($line['type'] ?? null) !== 'domain')) {
+                continue;
+            }
+
+            $lineId = (string) $line['line_id'];
+
+            if (isset($seenLineIds[$lineId])) {
+                continue;
+            }
+
+            $seenLineIds[$lineId] = true;
+            $merged[] = $line;
+        }
+
+        session()->put(self::LINES_KEY, array_slice($merged, 0, self::MAX_LINES));
+
+        $overflow = array_slice($merged, self::MAX_LINES);
+
+        if ($overflow === []) {
+            session()->forget($legacyKey);
+
+            return;
+        }
+
+        session()->put($legacyKey, $overflow);
+    }
+
+    private function legacyKey(User $user): string
     {
         return 'portal.cart.'.$user->getKey();
     }

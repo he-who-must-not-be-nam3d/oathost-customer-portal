@@ -2,8 +2,13 @@
     <x-ui.page-header
         title="Hosting plans"
         description="Browse hosting plans and add your selection to the cart. Taxes and final totals are confirmed when your order is placed."
-        :breadcrumbs="[['label' => 'Portal', 'url' => route('dashboard')], ['label' => 'Hosting store', 'url' => route('store.index')], ['label' => 'Hosting plans']]"
-    />
+        :breadcrumbs="[['label' => 'Hosting plans']]"
+    >
+        <x-slot:actions>
+            <x-ui.button href="{{ route('domain-order.show') }}" variant="secondary" icon="language">Order a domain</x-ui.button>
+            <x-ui.button href="{{ route('cart.index') }}" icon="add_shopping_cart">View cart</x-ui.button>
+        </x-slot:actions>
+    </x-ui.page-header>
 
     @if ($loadError)
         <x-ui.alert tone="danger">The product catalog is temporarily unavailable. Please try again later.</x-ui.alert>

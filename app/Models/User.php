@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -171,6 +172,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(UserSession::class);
     }
 
+    /** @return HasOne<WhmcsPortalInvitation, $this> */
+    public function whmcsPortalInvitation(): HasOne
+    {
+        return $this->hasOne(WhmcsPortalInvitation::class);
+    }
+
     /**
      * @return MorphMany<PortalDatabaseNotification, $this>
      */
@@ -213,6 +220,14 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->whmcs_customer_id !== null
             && $this->whmcs_provisioning_status === ProvisioningStatus::Provisioned;
+    }
+
+    public function hasPendingWhmcsPortalInvitation(): bool
+    {
+        return $this->status === AccountStatus::Disabled
+            && $this->password === null
+            && $this->whmcs_customer_id !== null
+            && $this->whmcsPortalInvitation()->whereNull('claimed_at')->exists();
     }
 
     public function setupDestinationRouteName(): string

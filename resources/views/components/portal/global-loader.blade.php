@@ -1,4 +1,4 @@
-@props(['failed' => false])
+@props(['failed' => false, 'redirectUrl' => null])
 @php
     $pollInterval = max(500, (int) config('portal.setup_loader.poll_interval_ms', 3000));
     $timeoutSeconds = max(1, (int) config('portal.setup_loader.timeout_seconds', 90));
@@ -17,7 +17,7 @@
         pollInterval: @js($pollInterval),
         timeoutMs: @js($timeoutSeconds * 1000),
         statusUrl: @js(route('account.setup.status')),
-        dashboardUrl: @js(route('dashboard')),
+        redirectUrl: @js($redirectUrl ?: route('dashboard')),
         start() {
             if (this.failed) {
                 this.visible = false;
@@ -51,7 +51,7 @@
                 .then((data) => {
                     if (data.provisioned) {
                         this.stopTimers();
-                        window.location.assign(this.dashboardUrl);
+                        window.location.assign(this.redirectUrl);
                         return;
                     }
 

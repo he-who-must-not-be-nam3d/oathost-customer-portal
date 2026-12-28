@@ -13,7 +13,6 @@ return [
 
     'brand' => [
         'name' => env('PORTAL_BRAND_NAME', 'Oathost'),
-        'host' => env('PORTAL_BRAND_HOST', 'my.oathost.com'),
     ],
 
     'setup_loader' => [
@@ -65,6 +64,12 @@ return [
                     'route' => 'store.index',
                     'match' => ['store.*'],
                     'icon' => 'add_shopping_cart',
+                ],
+                [
+                    'label' => 'Order Domain',
+                    'route' => 'domain-order.show',
+                    'match' => ['domain-order.*'],
+                    'icon' => 'language',
                 ],
                 [
                     'label' => 'Cart',

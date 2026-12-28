@@ -53,19 +53,40 @@ class WhmcsStoreReader
     /**
      * @return array<int, TldPricing>
      */
-    public function tldPricing(int $clientId): array
+    public function tldPricing(?int $clientId = null): array
     {
-        if ($clientId <= 0) {
+        if ($clientId !== null && $clientId <= 0) {
             throw WhmcsApiException::invalidResponse('GetTLDPricing', 'customer ID');
         }
 
-        return Cache::remember(
-            $this->catalogCacheKey('tlds:client:'.$clientId),
-            max(30, (int) config('whmcs.store_cache_seconds', 300)),
-            fn (): array => $this->mapper->tldPricing($this->api->callOrFail('GetTLDPricing', [
-                'clientid' => $clientId,
-            ])),
-        );
+        return $this->tldCatalog($clientId)['pricing'];
+    }
+
+    public function tldCurrencyCode(?int $clientId = null): string
+    {
+        if ($clientId !== null && $clientId <= 0) {
+            throw WhmcsApiException::invalidResponse('GetTLDPricing', 'customer ID');
+        }
+
+        return $this->tldCatalog($clientId)['currency_code'];
+    }
+
+    public function domainAvailable(string $domain): bool
+    {
+        $domain = strtolower(trim($domain));
+
+        if (! preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/', $domain)) {
+            throw WhmcsApiException::invalidResponse('DomainWhois', 'domain name');
+        }
+
+        $response = $this->api->callOrFail('DomainWhois', ['domain' => $domain]);
+        $status = strtolower(trim((string) ($response['status'] ?? '')));
+
+        if (! in_array($status, ['available', 'unavailable'], true)) {
+            throw WhmcsApiException::invalidResponse('DomainWhois', 'availability status');
+        }
+
+        return $status === 'available';
     }
 
     public function forgetCatalog(): void
@@ -81,5 +102,27 @@ class WhmcsStoreReader
         Cache::add($versionKey, 1, now()->addYears(10));
 
         return sprintf('whmcs:store:v%d:%s', (int) Cache::get($versionKey, 1), $resource);
+    }
+
+    /**
+     * @return array{currency_code: string, pricing: array<int, TldPricing>}
+     */
+    private function tldCatalog(?int $clientId): array
+    {
+        $cacheKey = $clientId === null ? 'tlds:default' : 'tlds:client:'.$clientId;
+
+        return Cache::remember(
+            $this->catalogCacheKey($cacheKey),
+            max(30, (int) config('whmcs.store_cache_seconds', 300)),
+            function () use ($clientId): array {
+                $parameters = $clientId === null ? [] : ['clientid' => $clientId];
+                $response = $this->api->callOrFail('GetTLDPricing', $parameters);
+
+                return [
+                    'currency_code' => $this->mapper->tldCurrencyCode($response),
+                    'pricing' => $this->mapper->tldPricing($response),
+                ];
+            },
+        );
     }
 }

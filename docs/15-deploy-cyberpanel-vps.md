@@ -90,7 +90,17 @@ python3 exportProject.py --dry-run
 python3 exportProject.py --yes
 ```
 
-The verified archive is written outside the checkout to `../Deploy/oathost-deploy/oathost-portal-prod.zip`. It packages the current working tree, `.env.example`, Composer/npm lockfiles and the already-built `public/build` assets. It excludes `.env` files, `vendor/`, `node_modules/`, local Laravel caches/logs/uploads, tests and the exporter itself. The export manifest records whether the source checkout has uncommitted changes. Composer dependencies are installed on the VPS; Node is not needed there because the built assets are included.
+The verified archive is written outside the checkout to `../Deploy/oathost-deploy/oathost-portal-prod.zip`. The exporter also copies `deployProject.py` next to the ZIP. Upload both files into `/home/my.oathost.com/deploy/`. The archive packages the current working tree, `.env.example`, Composer/npm lockfiles and the already-built `public/build` assets. It excludes `.env` files, `vendor/`, `node_modules/`, local Laravel caches/logs/uploads, tests and both operational scripts. The export manifest records whether the source checkout has uncommitted changes. Composer dependencies are installed on the VPS; Node is not needed there because the built assets are included.
+
+Run the deployer's read-only preflight and then the confirmed deployment as root from its VPS directory:
+
+```sh
+cd /home/my.oathost.com/deploy
+python3 deployProject.py --dry-run
+python3 deployProject.py
+```
+
+The real run asks you to type `DEPLOY`. It refuses to modify the app unless it can create and verify a protected `pg_dump` backup first (the PostgreSQL client tools must be present). It copies `.env` to a mode-`600` backup but never replaces the live `.env`; `storage/`, uploads, and `public/storage` are not synchronized or removed. It stores a code backup, updates files from the new package, and removes stale files only when their hashes still match the prior export manifest. It installs Composer dependencies in staging as `myoat9367`, runs forward migrations, and signals the queue worker. It does not restart OpenLiteSpeed or alter the vhost, so other hosted websites are not restarted. If a failure happens after migrations start, it leaves the portal in maintenance mode and keeps the backups; it never runs a destructive migration rollback.
 
 Upload the archive using CyberPanel's file manager or SCP, substituting the actual SSH account, host and upload directory:
 
@@ -346,7 +356,12 @@ Verify `/usr/local/lsws/lsphp83/bin/php artisan schedule:list` shows the queue p
 
 ## 9. Configure WHMCS, Google and mail
 
+For the detailed WHMCS API-role action matrix, first customer import, product/TLD configuration, and Google OAuth walkthrough, see [First deployment: WHMCS, customers, products and Google sign-in](16-first-deployment-whmcs-google-oauth.md).
+
+For detailed payment-adapter/gateway setup and the `PAYMENT_ADAPTER_*`/`WHMCS_*` values, see [Payment gateway setup: WHMCS and the portal](17-payment-gateway-whmcs-portal-setup.md).
+
 1. **WHMCS API:** set base URL and least-privilege API credentials in `.env`, then run `/usr/local/lsws/lsphp83/bin/php artisan config:cache`/`optimize`. Test with staging/fake first where possible; do not issue live API calls until credentials are verified. Set `WHMCS_SUPPORT_DEPARTMENT_IDS` to customer-facing IDs; ticket creation is unavailable when blank. Keep `WHMCS_SYNC_ENABLED=false` initially.
+   - The optional existing-customer portal import requires the WHMCS API role's `GetClients` action and working SMTP. After the customer list is verified, run `/usr/local/lsws/lsphp83/bin/php artisan portal:users:import-whmcs --dry-run`, review the counts, then intentionally send with `/usr/local/lsws/lsphp83/bin/php artisan portal:users:import-whmcs --send-invitations --yes`. It imports active clients only, skips invalid/duplicate email addresses, and does not create WHMCS clients. `WHMCS_SYNC_ENABLED` can remain false.
 2. **WHMCS hook:** copy `integrations/whmcs/oathost-portal-hook.php` to WHMCS `/includes/hooks/oathost_portal.php`. In WHMCS `configuration.php`, define `OATHOST_PORTAL_HOOK_URL` = `https://my.oathost.com/hooks/whmcs` and `OATHOST_PORTAL_HOOK_SECRET` equal to portal `WHMCS_HOOK_SECRET`. HTTPS is required; do not enable `OATHOST_PORTAL_HOOK_ALLOW_HTTP` in production. Test a non-destructive WHMCS event and check portal `whmcs_events`/logs; confirm the queue worker processes it. Rotate the secret on both sides together if needed.
 3. **Google OAuth:** add `https://my.oathost.com/auth/google/callback` to the Google OAuth client's authorized redirect URIs and put client ID/secret in `.env`. Google sign-in is disabled when credentials are blank.
 4. **Mail:** configure SMTP, send a test (for example password reset) and confirm deliverability/SPF/DKIM/DMARC for the sending domain. Only then set `PORTAL_EMAIL_NOTIFICATIONS=true` if email notifications are desired. Portal in-app notifications work without mail.

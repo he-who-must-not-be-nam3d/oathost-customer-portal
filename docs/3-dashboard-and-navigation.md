@@ -8,7 +8,7 @@ Provides the authenticated shell: sidebar, top bar, mobile drawer, notification 
 
 - `GET /dashboard` → `DashboardController` (single-action controller).
 - All portal pages sit inside `auth`, `verified` and `EnsureAccountSetup`. A user without a WHMCS customer ID is redirected back to setup rather than shown empty commercial data.
-- `/` is a framework verification view and is not the post-login destination. `/up` is the unauthenticated health endpoint.
+- `/` redirects visitors to `/login`; authenticated visitors proceed through the normal guest-login redirect. `/test-livewire` is a public diagnostic page that checks Livewire requests only; it does not call WHMCS. `/up` is the unauthenticated health endpoint.
 
 ## Layout composition
 
@@ -38,8 +38,8 @@ When adding dashboard cards, follow existing components (`resources/views/compon
 
 ## Changing layout or branding
 
-- Brand defaults: `PORTAL_BRAND_NAME` and `PORTAL_BRAND_HOST` are read in `config/portal.php`.
-- `x-portal.brand` defaults to an illustration plus brand text. For a horizontal wordmark image, pass `logo="images/wordmark.svg" image-only`; it preserves the image's aspect ratio and accepts a `logo-alt` description.
+- Brand accessible name defaults to `PORTAL_BRAND_NAME` in `config/portal.php`. The same transparent wordmark `public/images/oathost-logo-light.png` is used in both light and dark themes.
+- `x-portal.brand` supports rectangular image logos through the `logo` prop; images preserve their aspect ratio and use `logo-alt` for accessibility. No host caption appears next to the logo.
 - Appearance toggle: see guide 13. With no saved choice the portal follows the OS color scheme; the single icon button switches to and stores `light` or `dark`. The base layout pre-paint script prevents flash.
 - Keep CSP compatibility: all script tags and Alpine/Livewire bootstrapping must work with the nonce-based policy. Do not add remote fonts/scripts/images without updating CSP and documenting it.
 - Use existing Blade components (`x-ui.*`, `x-portal.*`) instead of duplicating markup/CSS. New icons belong in `config/icons.php`.

@@ -377,7 +377,8 @@ BLADE)
         $this->withoutVite()
             ->blade('<x-layouts::auth heading="Sign in" description="Welcome back">Form body</x-layouts::auth>')
             ->assertSee('Oathost')
-            ->assertSee('my.oathost.com')
+            ->assertDontSee('my.oathost.com')
+            ->assertSee('images/oathost-logo-light.png', false)
             ->assertSee('Sign in')
             ->assertSee('Welcome back')
             ->assertSee('Form body');
@@ -385,11 +386,16 @@ BLADE)
 
     public function test_brand_accepts_rectangular_image_only_logos(): void
     {
-        $this->blade('<x-portal.brand logo="images/brand-wordmark.svg" image-only size="lg" logo-alt="Example Portal" />')
+        $this->blade('<x-portal.brand logo="images/brand-wordmark.svg" size="lg" logo-alt="Example Portal" />')
             ->assertSee('src="'.asset('images/brand-wordmark.svg').'"', false)
-            ->assertSee('alt="Example Portal"', false)
-            ->assertSee('max-h-12 max-w-60', false)
+            ->assertSee('aria-label="Example Portal"', false)
+            ->assertSee('max-h-16 max-w-72', false)
             ->assertDontSee('my.oathost.com')
             ->assertDontSee('h-10 w-10', false);
+
+        $this->blade('<x-portal.brand />')
+            ->assertSee('images/oathost-logo-light.png', false)
+            ->assertDontSee('oathost-logo-dark.png', false)
+            ->assertDontSee('my.oathost.com');
     }
 }

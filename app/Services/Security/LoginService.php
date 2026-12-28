@@ -37,6 +37,10 @@ class LoginService
             return redirect()->route($user->setupDestinationRouteName());
         }
 
+        if ($request->session()->pull('portal.checkout.continue', false)) {
+            return redirect()->route('checkout.show');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 }

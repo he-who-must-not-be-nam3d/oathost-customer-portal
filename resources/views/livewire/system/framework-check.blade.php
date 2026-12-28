@@ -2,7 +2,7 @@
     <x-ui.button type="button" wire:click="increment" icon="sync">Test Livewire</x-ui.button>
 
     <p class="text-body-md text-on-surface-variant">
-        Server round trips:
+        Successful Livewire round trips:
         <strong class="font-label text-label-lg tabular-nums text-on-surface">{{ $count }}</strong>
     </p>
 </div>

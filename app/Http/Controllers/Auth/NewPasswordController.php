@@ -25,6 +25,16 @@ class NewPasswordController extends Controller
 
     public function store(ResetPasswordRequest $request): RedirectResponse
     {
+        $pendingInvitationUser = User::query()
+            ->where('email', $request->validated('email'))
+            ->first();
+
+        if ($pendingInvitationUser?->hasPendingWhmcsPortalInvitation()) {
+            throw ValidationException::withMessages([
+                'email' => __('passwords.token'),
+            ]);
+        }
+
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password): void {

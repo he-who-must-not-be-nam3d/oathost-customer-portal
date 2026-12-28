@@ -21,6 +21,7 @@ use App\Http\Controllers\HostingServiceController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrderDomainController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentInitiationController;
@@ -31,13 +32,27 @@ use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\SupportTicketController;
 use App\Http\Controllers\TwoFactorController;
+use App\Http\Controllers\WhmcsPortalInvitationController;
 use App\Http\Middleware\EnsureAccountSetup;
 use Illuminate\Support\Facades\Route;
 
-// Phase 1 verification page.
-Route::view('/', 'framework-check')->name('home');
+Route::redirect('/', '/login')->name('home');
+Route::view('/test-livewire', 'framework-check')->name('system.livewire-check');
 
 Route::middleware('guest')->group(function () {
+    Route::get('/portal/invitations/{token}', [WhmcsPortalInvitationController::class, 'show'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:portal-invitation')
+        ->name('portal.invitation.show');
+    Route::post('/portal/invitations/{token}/code', [WhmcsPortalInvitationController::class, 'sendCode'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:portal-invitation-code')
+        ->name('portal.invitation.send-code');
+    Route::post('/portal/invitations/{token}/complete', [WhmcsPortalInvitationController::class, 'complete'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:portal-invitation-complete')
+        ->name('portal.invitation.complete');
+
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
     Route::post('/register', [RegisteredUserController::class, 'store'])
         ->middleware('throttle:register')
@@ -88,6 +103,36 @@ Route::get('/settings/email/verify/{user}/{hash}', [AccountSettingsController::c
     ->whereNumber('user')
     ->name('account.email.verify');
 
+Route::get('/order/domain', [OrderDomainController::class, 'show'])
+    ->middleware('throttle:10,1')
+    ->name('domain-order.show');
+Route::post('/order/domain/check', [OrderDomainController::class, 'check'])
+    ->middleware('throttle:10,1')
+    ->name('domain-order.check');
+Route::post('/order/domain/add', [OrderDomainController::class, 'addToCart'])
+    ->middleware('throttle:10,1')
+    ->name('domain-order.add');
+
+Route::get('/store', [StoreController::class, 'index'])->middleware('throttle:60,1')->name('store.index');
+Route::get('/store/{product}', [StoreController::class, 'show'])->middleware('throttle:60,1')
+    ->whereNumber('product')
+    ->name('store.show');
+
+Route::get('/cart', [CartController::class, 'index'])->middleware('throttle:60,1')->name('cart.index');
+Route::post('/cart/{product}', [CartController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->whereNumber('product')
+    ->name('cart.store');
+Route::put('/cart/nameservers', [CartController::class, 'updateNameservers'])
+    ->middleware('throttle:10,1')
+    ->name('cart.nameservers.update');
+Route::delete('/cart/{line}', [CartController::class, 'destroy'])
+    ->middleware('throttle:20,1')
+    ->where('line', '[A-Za-z0-9-]+')
+    ->name('cart.destroy');
+Route::get('/checkout', [CheckoutController::class, 'show'])->middleware('throttle:30,1')->name('checkout.show');
+Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:6,1')->name('checkout.store');
+
 Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -116,23 +161,6 @@ Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(functi
     Route::get('/domains/{domain}', [DomainController::class, 'show'])
         ->whereNumber('domain')
         ->name('domains.show');
-
-    Route::get('/store', [StoreController::class, 'index'])->middleware('throttle:60,1')->name('store.index');
-    Route::get('/store/{product}', [StoreController::class, 'show'])->middleware('throttle:60,1')
-        ->whereNumber('product')
-        ->name('store.show');
-
-    Route::get('/cart', [CartController::class, 'index'])->middleware('throttle:60,1')->name('cart.index');
-    Route::post('/cart/{product}', [CartController::class, 'store'])
-        ->middleware('throttle:20,1')
-        ->whereNumber('product')
-        ->name('cart.store');
-    Route::delete('/cart/{line}', [CartController::class, 'destroy'])
-        ->middleware('throttle:20,1')
-        ->where('line', '[A-Za-z0-9-]+')
-        ->name('cart.destroy');
-    Route::get('/checkout', [CheckoutController::class, 'show'])->middleware('throttle:30,1')->name('checkout.show');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:6,1')->name('checkout.store');
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->middleware('throttle:15,1')->name('billing.invoices.index');
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])

@@ -42,7 +42,11 @@ class VerifyEmailController extends Controller
         }
 
         if ($user->isProvisioned()) {
-            return redirect()->route('dashboard');
+            $destination = $request->session()->pull('portal.checkout.continue', false)
+                ? route('checkout.show')
+                : route('dashboard');
+
+            return redirect()->to($destination);
         }
 
         return redirect()->route($user->setupDestinationRouteName());

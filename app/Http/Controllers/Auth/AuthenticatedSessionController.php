@@ -23,16 +23,14 @@ class AuthenticatedSessionController extends Controller
     public function store(LoginRequest $request, LoginService $loginService): RedirectResponse
     {
         $credentials = $request->only('email', 'password');
-
-        if (! Auth::validate($credentials)) {
-            throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
-            ]);
-        }
-
         $user = User::query()->where('email', $credentials['email'])->first();
 
-        if ($user === null || ! $user->isActive()) {
+        if (
+            $user === null
+            || ! $user->isActive()
+            || $user->password === null
+            || ! Auth::validate($credentials)
+        ) {
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
             ]);

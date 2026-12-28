@@ -26,6 +26,16 @@ Verifies portal email ownership, collects the billing/contact fields required to
 3. The user is sent to `dashboard` if provisioned, otherwise `setupDestinationRouteName()`.
 4. Resend uses `EmailVerificationNotificationController` with the `6,1` throttle.
 
+## Existing WHMCS customer import and password claim
+
+- Existing customers who self-register with their WHMCS email are linked by `WhmcsCustomerProvisioner::findClientIdByEmail`; no duplicate WHMCS client is created.
+- To create disabled portal accounts and invite eligible existing clients in bulk, run `php artisan portal:users:import-whmcs --dry-run`, review the counts, then run `php artisan portal:users:import-whmcs --send-invitations` and confirm the prompt. Add `--yes` only when intentionally automating the send; `--resend` rotates/re-sends outstanding invite links.
+- The importer reads paged `GetClients` data, processes active clients with unique valid emails, links already verified portal accounts, and skips email conflicts. It does not import passwords or call `AddClient`.
+- A recipient opens the invitation, requests a six-digit code by email, then submits that code with a new password. Only a valid, unexpired OTP marks the account active/verified and writes the password. OTPs expire after 10 minutes, have five attempts, and can be resent after the cooldown; SMS is not used.
+- This OTP gate applies to the imported customer's first portal password. Existing active portal users keep the current password-reset-token flow and current-password check for changes from Security settings.
+- Editable mail bodies live in `resources/views/emails/whmcs-portal-invitation.blade.php` and `resources/views/emails/whmcs-portal-password-code.blade.php`. Pending imports are blocked from the ordinary password-reset flow until the invitation claim completes.
+- This command requires a WHMCS API role with `GetClients` enabled and a working email transport. It is a manual one-off import, independent of `WHMCS_SYNC_ENABLED`.
+
 ## Account details and setup UI
 
 - `AccountDetailsController@edit` rejects provisioned users. Users with complete details and no failed provisioning are sent to `account.setup`.

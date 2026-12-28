@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Integrations\WHMCS\WhmcsDashboardReader;
 use App\Integrations\WHMCS\WhmcsStoreReader;
 use App\Models\User;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
@@ -18,21 +18,18 @@ class StoreController extends Controller
         private WhmcsDashboardReader $customers,
     ) {}
 
-    public function index(): View|RedirectResponse
+    public function index(Request $request): View|Response
     {
-        $user = $this->provisionedUser();
-
-        if ($user instanceof RedirectResponse) {
-            return $user;
-        }
+        $user = $request->user() instanceof User ? $request->user() : null;
+        $clientId = $this->clientId($user);
 
         try {
             $products = $this->store->products();
-            $currencyCode = $this->customers->customerSummary($user->whmcs_customer_id)->currencyCode;
+            $currencyCode = $this->currencyCode($user, $clientId);
             $loadError = false;
         } catch (Throwable $exception) {
             Log::warning('Store catalog could not be loaded.', [
-                'user_id' => $user->getKey(),
+                'user_id' => $user?->getKey(),
                 'exception' => $exception::class,
             ]);
 
@@ -44,20 +41,17 @@ class StoreController extends Controller
         return view('store.index', compact('products', 'currencyCode', 'loadError'));
     }
 
-    public function show(int $product): View|RedirectResponse|Response
+    public function show(Request $request, int $product): View|Response
     {
-        $user = $this->provisionedUser();
-
-        if ($user instanceof RedirectResponse) {
-            return $user;
-        }
+        $user = $request->user() instanceof User ? $request->user() : null;
+        $clientId = $this->clientId($user);
 
         try {
             $storeProduct = $this->store->product($product);
-            $currencyCode = $this->customers->customerSummary($user->whmcs_customer_id)->currencyCode;
+            $currencyCode = $this->currencyCode($user, $clientId);
         } catch (Throwable $exception) {
             Log::warning('Store product details could not be loaded.', [
-                'user_id' => $user->getKey(),
+                'user_id' => $user?->getKey(),
                 'product_id' => $product,
                 'exception' => $exception::class,
             ]);
@@ -68,11 +62,11 @@ class StoreController extends Controller
         abort_if($storeProduct === null, 404);
 
         try {
-            $tlds = $this->store->tldPricing($user->whmcs_customer_id);
+            $tlds = $this->store->tldPricing($clientId);
             $domainPricingError = false;
         } catch (Throwable $exception) {
             Log::warning('Domain pricing could not be loaded for the store.', [
-                'user_id' => $user->getKey(),
+                'user_id' => $user?->getKey(),
                 'exception' => $exception::class,
             ]);
 
@@ -83,14 +77,21 @@ class StoreController extends Controller
         return view('store.show', compact('storeProduct', 'currencyCode', 'tlds', 'domainPricingError'));
     }
 
-    private function provisionedUser(): User|RedirectResponse
+    private function clientId(?User $user): ?int
     {
-        $user = request()->user();
-
-        if (! $user instanceof User || ! $user->isProvisioned() || $user->whmcs_customer_id === null || $user->whmcs_customer_id <= 0) {
-            return redirect()->route('dashboard');
+        if ($user === null || ! $user->isProvisioned() || $user->whmcs_customer_id === null || $user->whmcs_customer_id <= 0) {
+            return null;
         }
 
-        return $user;
+        return $user->whmcs_customer_id;
+    }
+
+    private function currencyCode(?User $user, ?int $clientId): string
+    {
+        if ($clientId !== null) {
+            return $this->customers->customerSummary($clientId)->currencyCode;
+        }
+
+        return $this->store->tldCurrencyCode();
     }
 }

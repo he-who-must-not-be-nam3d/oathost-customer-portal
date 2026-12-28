@@ -25,6 +25,8 @@ These guides explain how each customer-facing area of the Oathost portal is impl
 13. [UI system, theme and components](13-ui-theme-and-components.md)
 14. [Security, testing and operations](14-security-testing-and-operations.md)
 15. [Deploying on a CyberPanel VPS](15-deploy-cyberpanel-vps.md)
+16. [First deployment: WHMCS, customers, products and Google sign-in](16-first-deployment-whmcs-google-oauth.md)
+17. [Payment gateway setup: WHMCS and the portal](17-payment-gateway-whmcs-portal-setup.md)
 
 ## Ground rules for changes
 

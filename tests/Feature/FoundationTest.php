@@ -35,12 +35,20 @@ class FoundationTest extends TestCase
         Redis::del('foundation');
     }
 
-    public function test_page_renders_with_livewire_and_security_headers(): void
+    public function test_root_redirects_to_login(): void
+    {
+        $this->get('/')
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_livewire_diagnostic_renders_with_security_headers(): void
     {
         $this->withoutVite()
-            ->get('/')
+            ->get('/test-livewire')
             ->assertOk()
             ->assertSeeLivewire(FrameworkCheck::class)
+            ->assertSee('does not call WHMCS')
+            ->assertSee('Successful Livewire round trips')
             ->assertHeader('X-Frame-Options', 'DENY');
     }
 
@@ -48,6 +56,7 @@ class FoundationTest extends TestCase
     {
         Livewire::test(FrameworkCheck::class)
             ->assertSet('count', 0)
+            ->assertSee('Successful Livewire round trips')
             ->call('increment')
             ->assertSet('count', 1);
     }

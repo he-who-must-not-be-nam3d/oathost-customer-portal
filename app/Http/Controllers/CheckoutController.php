@@ -31,16 +31,18 @@ class CheckoutController extends Controller
         private WhmcsOrderCreator $orders,
     ) {}
 
-    public function show(): View|RedirectResponse|Response
+    public function show(Request $request): View|RedirectResponse|Response
     {
-        $user = $this->provisionedUser();
+        $cartUser = $request->user() instanceof User ? $request->user() : null;
+
+        if ($this->cart->count($cartUser) === 0) {
+            return redirect()->route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
+        }
+
+        $user = $this->checkoutUser($request);
 
         if ($user instanceof RedirectResponse) {
             return $user;
-        }
-
-        if ($this->cart->count($user) === 0) {
-            return redirect()->route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
         }
 
         try {
@@ -60,20 +62,23 @@ class CheckoutController extends Controller
             'items' => $items,
             'currencyCode' => $currencyCode,
             'methods' => $methods,
+            'nameservers' => $this->cart->nameservers($user),
             'hasErrors' => $hasErrors,
         ]);
     }
 
     public function store(Request $request): RedirectResponse|Response
     {
-        $user = $this->provisionedUser();
+        $cartUser = $request->user() instanceof User ? $request->user() : null;
+
+        if ($this->cart->count($cartUser) === 0) {
+            return redirect()->route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
+        }
+
+        $user = $this->checkoutUser($request);
 
         if ($user instanceof RedirectResponse) {
             return $user;
-        }
-
-        if ($this->cart->count($user) === 0) {
-            return redirect()->route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
         }
 
         try {
@@ -100,7 +105,17 @@ class CheckoutController extends Controller
         $lines = [];
 
         foreach ($items as $item) {
-            $lines[] = ['product_id' => $item['product']->id, ...$item['selection']];
+            if ($item['type'] === 'domain') {
+                $lines[] = ['type' => 'domain', ...$item['selection']];
+
+                continue;
+            }
+
+            $lines[] = [
+                'type' => 'product',
+                'product_id' => $item['product']->id,
+                ...$item['selection'],
+            ];
         }
 
         try {
@@ -108,6 +123,7 @@ class CheckoutController extends Controller
                 clientId: $user->whmcs_customer_id,
                 paymentMethod: $methods[0]->module,
                 lines: $lines,
+                nameservers: $this->cart->nameservers($user),
             );
         } catch (Throwable $exception) {
             Log::warning('Store order could not be created.', [
@@ -156,6 +172,35 @@ class CheckoutController extends Controller
         $hasErrors = false;
 
         foreach ($this->cart->lines($user) as $line) {
+            if (($line['type'] ?? null) === 'domain') {
+                $item = $this->validatedDomainItem($line, $tlds);
+
+                if ($item['error'] === null) {
+                    try {
+                        $isAvailable = $this->store->domainAvailable($item['selection']['domain_name']);
+                        $expectsAvailable = $item['selection']['domain_type'] === 'register';
+
+                        if ($isAvailable !== $expectsAvailable) {
+                            $item['error'] = $expectsAvailable
+                                ? 'This domain is no longer available. Remove it and search for another name.'
+                                : 'This domain no longer appears to be registered for transfer.';
+                        }
+                    } catch (Throwable $exception) {
+                        Log::warning('Domain availability could not be rechecked at checkout.', [
+                            'user_id' => $user->getKey(),
+                            'domain_type' => $item['selection']['domain_type'],
+                            'exception' => $exception::class,
+                        ]);
+                        $item['error'] = 'Domain availability could not be confirmed. Please try again.';
+                    }
+                }
+
+                $hasErrors = $hasErrors || $item['error'] !== null;
+                $items[] = $item;
+
+                continue;
+            }
+
             $product = $productsById->get((int) ($line['product_id'] ?? 0));
             $error = null;
             $selection = null;
@@ -178,6 +223,28 @@ class CheckoutController extends Controller
                     ], $product, $currencyCode, $tlds);
                     $price = $product->pricesFor($currencyCode)[$selection['billing_cycle']] ?? null;
 
+                    if (in_array($selection['domain_type'], ['register', 'transfer'], true)) {
+                        try {
+                            $isAvailable = $this->store->domainAvailable($selection['domain_name']);
+                            $expectsAvailable = $selection['domain_type'] === 'register';
+
+                            if ($isAvailable !== $expectsAvailable) {
+                                $error = $expectsAvailable
+                                    ? 'This domain is no longer available. Choose another domain.'
+                                    : 'This domain no longer appears to be registered for transfer.';
+                                $hasErrors = true;
+                            }
+                        } catch (Throwable $exception) {
+                            Log::warning('Product domain availability could not be rechecked at checkout.', [
+                                'user_id' => $user->getKey(),
+                                'product_id' => $product->id,
+                                'exception' => $exception::class,
+                            ]);
+                            $error = 'Domain availability could not be confirmed. Please try again.';
+                            $hasErrors = true;
+                        }
+                    }
+
                     if ($selection['tld'] !== null && $selection['regperiod'] !== null) {
                         $matchingTld = collect($tlds)->first(fn (TldPricing $candidate): bool => strcasecmp($candidate->tld, (string) $selection['tld']) === 0);
                         $domainPrice = $selection['domain_type'] === 'register'
@@ -191,6 +258,7 @@ class CheckoutController extends Controller
             }
 
             $items[] = [
+                'type' => 'product',
                 'line' => $line,
                 'product' => $product,
                 'selection' => $selection,
@@ -203,13 +271,73 @@ class CheckoutController extends Controller
         return [$items, $hasErrors];
     }
 
-    private function provisionedUser(): User|RedirectResponse
+    /**
+     * @param  array<string, mixed>  $line
+     * @param  array<int, TldPricing>  $tlds
+     * @return array<string, mixed>
+     */
+    private function validatedDomainItem(array $line, array $tlds): array
     {
-        $user = request()->user();
+        $domainName = strtolower(trim((string) ($line['domain_name'] ?? '')));
+        $domainType = (string) ($line['domain_type'] ?? '');
+        $period = (int) ($line['regperiod'] ?? 0);
+        $matchingTld = $this->validator->matchingTld($domainName, $tlds);
+        $prices = $domainType === 'register' ? $matchingTld?->registration : $matchingTld?->transfer;
+        $domainPrice = is_array($prices) ? ($prices[$period] ?? null) : null;
+        $error = null;
 
-        if (! $user instanceof User || ! $user->isProvisioned() || $user->whmcs_customer_id === null || $user->whmcs_customer_id <= 0) {
-            return redirect()->route('dashboard');
+        if (! filter_var($domainName, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
+            || ! in_array($domainType, ['register', 'transfer'], true)
+            || $matchingTld === null
+            || $domainPrice === null) {
+            $error = 'This domain or registration term is no longer available. Remove it and try again.';
+        } elseif ($domainType === 'transfer' && trim((string) ($line['epp_code'] ?? '')) === '') {
+            $error = 'A transfer authorization code is required. Remove the domain and add it again with the code.';
         }
+
+        return [
+            'type' => 'domain',
+            'line' => $line,
+            'product' => null,
+            'selection' => [
+                'domain_name' => $domainName,
+                'domain_type' => $domainType,
+                'regperiod' => $period,
+                'epp_code' => $domainType === 'transfer' ? (string) ($line['epp_code'] ?? '') : null,
+                'quantity' => 1,
+                'billing_cycle' => '',
+                'config_options' => [],
+                'custom_fields' => [],
+            ],
+            'price' => null,
+            'domain_price' => $domainPrice,
+            'error' => $error,
+        ];
+    }
+
+    private function checkoutUser(Request $request): User|RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            $request->session()->put('portal.checkout.continue', true);
+
+            return redirect()->route('register');
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            $request->session()->put('portal.checkout.continue', true);
+
+            return redirect()->route('verification.notice');
+        }
+
+        if (! $user->isProvisioned()) {
+            $request->session()->put('portal.checkout.continue', true);
+
+            return redirect()->route($user->setupDestinationRouteName());
+        }
+
+        $request->session()->forget('portal.checkout.continue');
 
         return $user;
     }
