@@ -4,9 +4,9 @@ This guide explains the portal-to-WHMCS payment adapter, where to configure each
 
 ## Supported gateway status
 
-The WHMCS add-on currently includes a **manual `banktransfer` adapter**. It shows WHMCS Bank Transfer instructions on the portal's pending page. Staff record/confirm the payment in WHMCS, and the portal shows the invoice as paid after WHMCS reports that status.
+The WHMCS add-on includes a **manual `banktransfer` adapter**, an implemented **Paystack hosted-checkout adapter** and an implemented **M-Pesa STK Push adapter** for the existing WHMCS `mpesa` module. Bank-transfer payments are confirmed by staff in WHMCS. Paystack transactions are verified and recorded in WHMCS by the add-on; M-Pesa sends Daraja STK Push prompts, validates signed callbacks and records payments by M-Pesa receipt in WHMCS. The portal shows paid only after WHMCS reports that status. Paystack/M-Pesa provider-focused automated tests and public callback verification remain pending, so do not enable those online options for customers until those checks are complete.
 
-There is **no online-provider adapter** for Stripe, PayPal, M-Pesa, KCB, NCBA or other gateways in this package yet. Activating an online gateway in WHMCS alone does not make it work through the portal's signed adapter. The portal currently lists active methods returned by WHMCS `GetPaymentMethods`; don't expose a gateway to portal customers until a matching `adapters/{gateway}.php` implementation is installed and tested. If WHMCS must keep another method active for its own Client Area, a portal-side gateway allowlist is needed before exposing that method in the portal.
+Activating another online gateway in WHMCS alone does not make it work through the portal's signed adapter. The portal currently lists active methods returned by WHMCS `GetPaymentMethods`; don't expose an unsupported gateway to portal customers until a matching `adapters/{gateway}.php` implementation is installed and verified. If WHMCS must keep another method active for its own Client Area, a portal-side gateway allowlist is needed before exposing that method in the portal.
 
 ## How the connections work
 
@@ -49,22 +49,34 @@ The portal makes two separate server-to-server connections:
 4. In WHMCS Admin, open **Configuration → System Settings → Addon Modules**, click **Activate** for **Oathost Payment Adapter**, click **Configure**, grant the required admin role access, and save. The add-on status screen reports configured/not configured only; it never prints the secret.
 5. Restrict `/modules/addons/oathost_payment_adapter/api.php` to the portal server's outbound IP at the web server/firewall when possible. Keep the WHMCS site on HTTPS.
 
-The package creates no WHMCS database tables and does not query WHMCS tables directly. See `integrations/whmcs/oathost_payment_adapter/README.md` for the signed protocol and `integrations/whmcs/oathost_payment_adapter/adapters/README.md` for the gateway adapter contract.
+The M-Pesa adapter lazily creates its own private `mod_oathost_mpesa_attempts` attempt table in the WHMCS database; it is separate from the custom M-Pesa module's `mod_oathost_mpesa` table. Other operations use WHMCS `localAPI()` and documented WHMCS APIs and do not directly query WHMCS core tables. See `integrations/whmcs/oathost_payment_adapter/README.md` for the signed protocol and `integrations/whmcs/oathost_payment_adapter/adapters/README.md` for the gateway adapter contract.
 
 ## 2. Activate and configure the WHMCS payment gateway
 
-1. In WHMCS Admin, open **Configuration → Apps & Integrations**, choose **Payments**, select **Bank Transfer**, and activate it. WHMCS menu names can vary by version.
+1. In WHMCS Admin, open **Configuration → Apps & Integrations**, choose **Payments**, select **Bank Transfer**, and activate it if needed. WHMCS menu names can vary by version.
 2. Configure the Bank Transfer display name and instructions, enable **Show on Order Form** as needed, and save. WHMCS documents this at [Bank Transfer](https://docs.whmcs.com/9-1/payments/payment-gateway-modules/bank-transfer/).
 3. The portal discovers active methods from WHMCS `GetPaymentMethods`. The included adapter uses the module slug `banktransfer`; it needs no provider credential or provider callback.
-4. For a future online gateway, activate/configure its module and store its provider credentials in WHMCS only **after** a matching Oathost adapter is implemented, tested and registered under `integrations/whmcs/oathost_payment_adapter/adapters/{gateway}.php`.
+4. For Paystack, keep the existing `paystack` module active, select test mode for sandbox, and save the matching test keys in WHMCS. The adapter selects `testSecretKey` or `liveSecretKey` from the module's `testMode` setting. Before customer use, complete the Paystack sandbox steps below and set the Paystack dashboard webhook to the public HTTPS add-on callback URL. Never copy provider keys into the portal `.env`.
+5. For M-Pesa, keep the existing custom `mpesa` module active and configured with Daraja `environment`, the selected `activechannel` (`till` or `paybill`) and its shortcode/passkey settings, `consumerkey`, `consumersecret`, `callbacktoken` and `formsecret`. The portal adapter uses the active channel, Daraja credentials and `callbacktoken`; `formsecret` is for the custom module's own browser checkout. Require KES invoices and KE/Kenya clients. The portal invoice page provides an editable M-Pesa phone field for the STK Push recipient; numbers such as `07...` are sanitized and converted to `254...` automatically. The adapter falls back to the WHMCS `phonenumber` only when no portal phone is supplied. Never copy Daraja credentials into the portal `.env`.
+6. For another online gateway, activate/configure its module and store its provider credentials in WHMCS only **after** a matching Oathost adapter is implemented, tested and registered under `integrations/whmcs/oathost_payment_adapter/adapters/{gateway}.php`.
 
-An online provider adapter may use this public callback URL once its implementation is ready:
+The online adapters use this public callback URL:
 
 ```text
 https://billing.example.com/modules/addons/oathost_payment_adapter/callback.php?gateway=<whmcs-gateway-slug>
 ```
 
-Provider callbacks go directly to WHMCS, never through Laravel. The bundled Bank Transfer adapter rejects callback requests because manual bank transfer has no signed provider callback protocol.
+For Paystack, replace `<whmcs-gateway-slug>` with `paystack`. Keep the existing WHMCS Paystack gateway module active and its keys configured in WHMCS. After sandbox validation, set the Paystack dashboard webhook to `https://billing.example.com/modules/addons/oathost_payment_adapter/callback.php?gateway=paystack`. The existing WHMCS client-area browser callback remains `/modules/gateways/callback/paystack.php`; the add-on ignores signed webhook events with references outside its own portal format, so verify both checkout paths before changing a live webhook target.
+
+For M-Pesa, replace `<whmcs-gateway-slug>` with `mpesa`. The adapter appends the module's `callbacktoken` as `&token=...` and sends that URL in each Daraja STK Push request, so no Daraja dashboard webhook URL is configured. Safaricom must be able to reach the public HTTPS add-on callback from the internet. The existing custom module callback at `/modules/gateways/callback/mpesa.php?token=...` remains separate for its own client-area checkout. The callback token is a secret in the URL; keep it out of logs and rotate it together with the WHMCS module setting if exposed.
+
+The local development callback base is HTTP/private and cannot receive Paystack or Safaricom callbacks. Provider callbacks go directly to WHMCS, never through Laravel. The bundled Bank Transfer adapter rejects callback requests because manual bank transfer has no signed provider callback protocol.
+
+## Order-to-invoice handoff
+
+The portal cart's continue button posts directly to order creation (`POST /checkout`) instead of rendering a separate checkout page. After WHMCS creates the order, the customer is redirected straight to the portal invoice page (`/invoices/{invoice}`), where they choose a payment method and enter the M-Pesa phone number. When an account still needs sign-up, email verification or setup, the portal returns the customer to their cart instead of the custom checkout page.
+
+The payment initiation route is limited to 30 requests per minute per account and invoice. A Safaricom/Daraja HTTP 429 or “Too Many Requests” response is reported as a temporary rate-limit error instead of a generic failure; wait a few seconds before retrying. Active M-Pesa attempts still prevent duplicate STK Push prompts for the same invoice.
 
 ## 3. Fill the portal `.env`
 
@@ -132,7 +144,25 @@ Use WHMCS staging or a dedicated test invoice first; do not test a live charge w
 4. Mark that test invoice paid through WHMCS administration. Refresh the portal invoice/payment page; it should show paid only after WHMCS reports it paid.
 5. Check portal and WHMCS logs for generic success/failure context. The adapter intentionally does not log raw request bodies, HMAC signatures, provider payloads or secrets.
 
-For a future online gateway, additionally test provider sandbox/credentials in WHMCS, redirect/return behavior, callback delivery to the HTTPS WHMCS `callback.php` URL, provider signature rejection, duplicate callback idempotency, and WHMCS-authoritative invoice status. Implement and test its adapter before enabling it for portal users.
+## 6. Verify Paystack in sandbox before enabling it for customers
+
+1. In WHMCS, set Paystack test mode and test secret/public keys. Use an unpaid test invoice in a Paystack-supported currency.
+2. Ensure the Oathost add-on callback base is publicly reachable by Paystack over HTTPS, and set the Paystack dashboard webhook to `.../callback.php?gateway=paystack`.
+3. Initiate Paystack from the portal, complete a Paystack sandbox payment, and confirm the customer returns to the portal and WHMCS records exactly one transaction.
+4. Retry a webhook delivery and confirm it is acknowledged without a duplicate transaction. Confirm an invalid webhook signature is rejected and an amount/currency mismatch is not recorded.
+5. Test abandoned checkout and confirm the invoice remains unpaid. Separately verify the existing WHMCS client-area Paystack checkout still works with its `/modules/gateways/callback/paystack.php` browser callback.
+6. Only after sandbox verification, configure live keys in WHMCS and update the Paystack dashboard webhook if required. The adapter implementation in this repository has not yet been provider-tested or live-verified.
+
+## 7. Verify M-Pesa in sandbox before enabling it for customers
+
+1. Use an isolated WHMCS staging/sandbox setup with the existing custom `mpesa` module configured in sandbox mode. Select the active channel and save its shortcode/store/passkey settings, `consumerkey`, `consumersecret` and `callbacktoken`. Keep `formsecret` set for the custom module's own checkout.
+2. Confirm the add-on's public HTTPS callback base is reachable from the internet, the client is in `KE`/Kenya, and the invoice is in KES. The invoice page's M-Pesa phone field is editable and defaults to the account phone. The adapter uses the invoice balance (or total if balance is unavailable), rounded up to whole KES.
+3. Initiate M-Pesa from the portal. The portal should redirect to the invoice page and show a 90-second status popup with a spinner and countdown. The popup polls `GET /invoices/{invoice}/payment-status` (120 requests/minute) without marking the invoice paid. The customer should receive an STK Push prompt on the phone number entered in the payment panel. Confirm the callback URL sent to Daraja includes `callback.php?gateway=mpesa&token=...`.
+4. Complete the sandbox STK Push with the Daraja test number/PIN. The popup should redirect to the portal receipt/payment page (`payments.return`) after WHMCS reports the invoice paid. Confirm WHMCS records exactly one transaction with the M-Pesa receipt as `transid`, the invoice becomes paid, and the portal shows paid only after WHMCS does.
+5. Reject or cancel the sandbox prompt to confirm the popup reports failure and offers **Try M-Pesa again**. Let the 90-second countdown expire to confirm it stops polling, shows a timeout message and offers retry.
+6. Replay the callback and confirm it is acknowledged without a duplicate transaction. Confirm an invalid/missing callback token, a wrong amount, an already-used receipt and a non-KES invoice are not recorded. Failed/cancelled STK requests should move the attempt to `failed`; receipt/amount mismatches should move it to `review` for administrator reconciliation.
+7. Check the add-on-owned `mod_oathost_mpesa_attempts` table only for diagnostics; do not edit WHMCS invoices/transactions outside WHMCS. A timed-out STK request with no CheckoutRequestID saved requires administrator reconciliation if Safaricom later delivers an unmatched callback.
+8. Only after sandbox verification, switch the custom `mpesa` module to production credentials/channel settings and confirm a small live payment. The adapter implementation in this repository has not yet been provider-tested or live-verified.
 
 ## Troubleshooting
 
@@ -141,8 +171,13 @@ For a future online gateway, additionally test provider sandbox/credentials in W
 | Portal says payment could not be started | Confirm `PAYMENT_ADAPTER_URL` reaches WHMCS `api.php`, the add-on is installed/active, the portal host can reach HTTPS port 443, and the portal/WHMCS adapter secrets match. |
 | Add-on returns signature/timestamp failure | Compare `PAYMENT_ADAPTER_SECRET` with `OATHOST_PAYMENT_ADAPTER_SECRET`; synchronize server clocks; verify the tolerance is 30–900 seconds and both sides use the expected value. |
 | No payment methods appear | Confirm the gateway is active/available for the invoice and the portal API role permits `GetPaymentMethods`. |
-| Gateway appears but adapter says unsupported/unconfigured | The WHMCS gateway module is active but no matching `adapters/{gateway}.php` is installed. Only the bundled manual `banktransfer` adapter is currently supported. |
+| Gateway appears but adapter says unsupported/unconfigured | The WHMCS gateway module is active but no matching `adapters/{gateway}.php` is installed, or the Paystack active test/live secret key is missing or mismatched with `testMode`, or the M-Pesa environment/channel/credentials/`callbacktoken` are incomplete. `banktransfer`, `paystack` and `mpesa` adapters are included in this package. |
 | Bank instructions are generic | Set non-empty Bank Transfer Instructions in the WHMCS gateway configuration and re-test; the portal falls back to safe generic instructions otherwise. |
+| M-Pesa initiation is rejected | Confirm the invoice is KES, the client country is `KE`/`Kenya`, the entered M-Pesa phone is a valid Kenyan mobile number, and the selected `activechannel` has all shortcode/store/passkey values configured. |
+| M-Pesa says “too many requests” | The portal allows 30 initiation attempts per minute per account/invoice, and Safaricom can also rate-limit Daraja. Wait a few seconds and retry; confirm an active attempt is not blocking a duplicate prompt. |
+| Status popup keeps checking or times out | The popup polls the invoice status for up to 90 seconds. Check WHMCS/portal logs for WHMCS API or adapter errors, and check Payment history. If WHMCS reports the invoice paid, reloading should show paid; otherwise retry once the previous attempt is no longer active. |
+| M-Pesa callback returns 400/502 | Confirm Safaricom can reach the public HTTPS add-on callback, the `callbacktoken` in the module matches the token received in the query string, and the `CheckoutRequestID` belongs to an attempt in `mod_oathost_mpesa_attempts`. A callback unmatched after 7 retries is rejected; check WHMCS activity logs for administrator reconciliation. |
+| M-Pesa payment is in `review` | Inspect the attempt's `result_description` and WHMCS transactions. Do not record the payment twice; resolve amount/receipt mismatches or duplicate receipts manually in WHMCS, then re-check the portal status. |
 | Portal still uses old values | Run `config:clear`, then `config:cache`, and `queue:restart` using the CyberPanel PHP binary and app/site user. |
 | Return page says unpaid after customer returns | Expected until WHMCS reports the invoice paid. Browser/provider returns do not mark invoices paid in Laravel. |
 
