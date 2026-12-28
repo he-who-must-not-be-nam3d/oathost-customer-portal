@@ -18,6 +18,7 @@ final readonly class InitiationContext
         public string $cancelUrl,
         public string $callbackUrl,
         public string $idempotencyKey,
+        public ?string $phone = null,
     ) {
         if ($invoiceId <= 0 || $clientId <= 0 || ! UrlPolicy::isGatewaySlug($gateway)) {
             throw new InvalidArgumentException('The payment initiation context is invalid.');
@@ -31,6 +32,7 @@ final readonly class InitiationContext
             || ! UrlPolicy::isHttpUrl($cancelUrl)
             || ! UrlPolicy::isHttpUrl($callbackUrl)
             || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/', $idempotencyKey)
+            || ($phone !== null && ! preg_match('/^\+?[0-9\s\-()]{7,40}$/', $phone))
         ) {
             throw new InvalidArgumentException('The payment initiation context is invalid.');
         }

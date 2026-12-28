@@ -7,7 +7,8 @@ use Oathost\WhmcsPaymentAdapter\Runtime\WhmcsPaymentEnvironment;
 use Oathost\WhmcsPaymentAdapter\Service\PaymentBridge;
 use Oathost\WhmcsPaymentAdapter\Signature;
 
-$whmcsInit = dirname(__DIR__, 3).'/init.php';
+$whmcsRoot = dirname(__DIR__, 3);
+$whmcsInit = $whmcsRoot.'/init.php';
 
 if (! is_file($whmcsInit)) {
     http_response_code(404);
@@ -21,6 +22,7 @@ if (! defined('WHMCS')) {
     exit;
 }
 
+require_once $whmcsRoot.'/includes/gatewayfunctions.php';
 require_once __DIR__.'/bootstrap.php';
 
 function oathostPaymentAdapterApiRespond(int $status, array $payload): never

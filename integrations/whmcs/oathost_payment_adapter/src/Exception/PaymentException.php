@@ -59,4 +59,9 @@ final class PaymentException extends RuntimeException
     {
         return new self('Payment gateway request failed.', 502, $previous);
     }
+
+    public static function rateLimited(): self
+    {
+        return new self('Payment gateway is receiving too many requests. Please wait a moment and try again.', 429);
+    }
 }

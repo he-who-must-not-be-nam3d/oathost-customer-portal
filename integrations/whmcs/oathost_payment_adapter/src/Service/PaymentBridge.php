@@ -70,6 +70,7 @@ final class PaymentBridge
                 cancelUrl: $data['cancel_url'],
                 callbackUrl: $callbackUrl,
                 idempotencyKey: $data['idempotency_key'],
+                phone: $data['phone'],
             );
         } catch (InvalidArgumentException $exception) {
             throw PaymentException::gatewayFailure($exception);
@@ -208,11 +209,15 @@ final class PaymentBridge
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return array{invoice_id: int, client_id: int, gateway: string, return_url: string, cancel_url: string, idempotency_key: string}
+     * @return array{invoice_id: int, client_id: int, gateway: string, return_url: string, cancel_url: string, idempotency_key: string, phone: ?string}
      */
     private function parseInitiationPayload(array $payload): array
     {
-        $this->assertExactKeys($payload, ['invoice_id', 'client_id', 'gateway', 'return_url', 'cancel_url', 'idempotency_key']);
+        $expectedKeys = ['invoice_id', 'client_id', 'gateway', 'return_url', 'cancel_url', 'idempotency_key'];
+
+        if (array_diff(array_keys($payload), [...$expectedKeys, 'phone']) !== []) {
+            throw PaymentException::invalidRequest();
+        }
 
         $invoiceId = $payload['invoice_id'] ?? null;
         $clientId = $payload['client_id'] ?? null;
@@ -220,6 +225,7 @@ final class PaymentBridge
         $returnUrl = $payload['return_url'] ?? null;
         $cancelUrl = $payload['cancel_url'] ?? null;
         $idempotencyKey = $payload['idempotency_key'] ?? null;
+        $phone = $payload['phone'] ?? null;
 
         if (
             ! is_int($invoiceId)
@@ -234,6 +240,7 @@ final class PaymentBridge
             || ! UrlPolicy::isHttpUrl($cancelUrl)
             || ! is_string($idempotencyKey)
             || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/', $idempotencyKey)
+            || ($phone !== null && (! is_string($phone) || ! preg_match('/^\+?[0-9\s\-()]{7,40}$/', trim($phone))))
         ) {
             throw PaymentException::invalidRequest();
         }
@@ -245,6 +252,7 @@ final class PaymentBridge
             'return_url' => $returnUrl,
             'cancel_url' => $cancelUrl,
             'idempotency_key' => $idempotencyKey,
+            'phone' => is_string($phone) ? trim($phone) : null,
         ];
     }
 

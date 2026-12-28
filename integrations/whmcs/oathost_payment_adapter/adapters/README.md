@@ -1,10 +1,14 @@
 # Payment gateway adapters
 
-This directory is the provider extension point for the Oathost Payment Adapter. It includes the bundled `banktransfer.php` manual-payment adapter. Additional online-provider adapters are added per gateway once approved and supplied with test credentials.
+This directory is the provider extension point for the Oathost Payment Adapter. It includes the bundled `banktransfer.php` manual-payment adapter, `paystack.php` online-checkout adapter and `mpesa.php` Safaricom Daraja STK Push adapter. Additional online-provider adapters are added per gateway once approved and supplied with test credentials.
 
 ## Included adapter: `banktransfer`
 
 `adapters/banktransfer.php` registers `src/Adapters/BankTransferAdapter.php` for `banktransfer`. It returns `pending`/`await_customer` with deterministic reference `banktransfer-{invoiceId}` and a 60-second refresh suggestion. Configured `instructions` from the WHMCS Bank Transfer module are included when present; otherwise generic safe instructions with the invoice ID and reference are shown. It does not redirect, does not query provider status, and rejects callbacks with HTTP 400 because bank transfer has no provider callback protocol. Manual payment confirmation remains in WHMCS administration and the portal confirms only from WHMCS state.
+
+`adapters/paystack.php` registers `src/Adapters/PaystackAdapter.php` for the active WHMCS `paystack` module. It initializes Paystack-hosted checkout using the active test/live secret key, verifies webhook HMAC-SHA512 signatures and verifies transaction references with Paystack before recording. It records through WHMCS `AddInvoicePayment`, checks for duplicate transaction IDs, and sends browser returns to the portal's verified return/cancel URL. It supports the module currencies NGN, USD, GHS, ZAR, EGP, KES, XOF and RWF and converts to Paystack subunits. Signed webhook references outside the adapter's portal-reference format are acknowledged without recording, allowing the existing WHMCS Paystack browser callback to continue handling its own transactions. See the package README for callback setup and coexistence details. Provider-specific automated tests and live callback delivery still need to be completed before enabling it for customers.
+
+`adapters/mpesa.php` registers `src/Adapters/MpesaAdapter.php` for the active WHMCS `mpesa` module (Daraja STK Push). It requires KES invoices and KE/Kenya WHMCS clients, accepts an optional validated `phone` in the initiation payload for the STK Push recipient (falling back to the WHMCS client `phonenumber` when omitted), sends STK Push using the active channel's credentials, appends the module `callbacktoken` to the add-on callback URL, validates POST callbacks and records payments through WHMCS `AddInvoicePayment` by M-Pesa receipt. Attempts are tracked in the add-on-owned `mod_oathost_mpesa_attempts` table, separate from the gateway module's own table. Status queries read that table; WHMCS invoice state remains authoritative. Provider-specific M-Pesa automated tests and live callback verification are still pending.
 
 ## Registration
 
@@ -36,7 +40,7 @@ Optionally implement `Oathost\WhmcsPaymentAdapter\Contracts\StatusQueryAdapter` 
 
 ### `recordPayment(CallbackValidation $payment, array $configuration): void`
 
-- Record the validated payment in WHMCS using documented WHMCS APIs; never query or update WHMCS tables directly.
+- Record the validated payment in WHMCS using documented WHMCS APIs; never query or update WHMCS core tables directly. An adapter may maintain its own add-on-owned idempotency/attempt table (as the M-Pesa adapter does), but WHMCS invoices, transactions and payment state must be read or written through WHMCS APIs.
 - The operation must be idempotent by provider transaction ID, including retries after a timeout or lost response.
 - Verify the invoice, amount, currency and outstanding status again where the WHMCS API requires it. Do not overwrite a paid invoice or accept a mismatch.
 - Apply provider fees through `$payment->fees`; use the validated transaction ID and amount.
