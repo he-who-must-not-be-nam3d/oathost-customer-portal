@@ -18,16 +18,38 @@
     </x-slot:actions>
 </x-ui.empty-state>
     @else
+        @php
+            $filterBase = 'inline-flex h-10 items-center justify-center rounded-full border px-4 font-label text-label-lg transition-colors duration-100 ease-state focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface motion-reduce:transition-none';
+            $filterActive = 'border-transparent bg-primary text-on-primary';
+            $filterInactive = 'border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low';
+        @endphp
+        <nav class="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter services by category">
+            <a
+                href="{{ route('hosting.index') }}"
+                @class([$filterBase, $selectedCategory === null ? $filterActive : $filterInactive])
+                @if ($selectedCategory === null) aria-current="page" @endif
+            >All</a>
+            @foreach ($categories as $category)
+                <a
+                    href="{{ route('hosting.index', ['category' => $category]) }}"
+                    @class([$filterBase, $selectedCategory === $category ? $filterActive : $filterInactive])
+                    @if ($selectedCategory === $category) aria-current="page" @endif
+                >{{ $category }}</a>
+            @endforeach
+        </nav>
         <div class="grid gap-4 md:grid-cols-2">
             @foreach ($services as $service)
                 <x-ui.card>
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
                             <h2 class="font-headline text-title-lg text-on-surface">{{ $service->productName }}</h2>
-                            <p class="mt-1 flex items-center gap-1.5 text-body-sm text-on-surface-variant">
-                                <x-ui.icon name="language" :size="16" />
-                                {{ $service->domain ?: 'No domain assigned' }}
-                            </p>
+                            <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                                <x-ui.badge tone="slate">{{ $service->category() }}</x-ui.badge>
+                                <span class="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
+                                    <x-ui.icon name="language" :size="16" />
+                                    {{ $service->domain ?: 'No domain assigned' }}
+                                </span>
+                            </div>
                         </div>
                         <x-ui.badge :tone="strtolower($service->status) === 'active' ? 'green' : (strtolower($service->status) === 'suspended' ? 'amber' : 'slate')" dot>
                             {{ $service->status }}

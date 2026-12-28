@@ -172,6 +172,7 @@ class WhmcsResponseMapper
                 nextDueDate: $this->date($item['nextduedate'] ?? null),
                 recurringAmount: $this->money($item['recurringamount'] ?? null),
                 registrationDate: $this->date($item['regdate'] ?? $item['registrationdate'] ?? null),
+                groupName: $this->nullableText($item['groupname'] ?? null),
             );
         }
 

@@ -18,6 +18,7 @@
     <x-ui.card title="Service details" description="Your service and billing information.">
         <x-ui.detail-list>
             <x-ui.detail-item label="Product">{{ $service->productName }}</x-ui.detail-item>
+            <x-ui.detail-item label="Category">{{ $service->category() }}</x-ui.detail-item>
             <x-ui.detail-item label="Associated domain">{{ $service->domain ?: '—' }}</x-ui.detail-item>
             <x-ui.detail-item label="Status">{{ $service->status }}</x-ui.detail-item>
             <x-ui.detail-item label="Billing cycle">{{ $service->billingCycle ?: '—' }}</x-ui.detail-item>

@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Integrations\WHMCS\DTOs\HostingService;
 use App\Integrations\WHMCS\WhmcsApiException;
 use App\Integrations\WHMCS\WhmcsDashboardReader;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -18,7 +20,7 @@ class HostingServiceController extends Controller
         private WhmcsDashboardReader $reader,
     ) {}
 
-    public function index(): View|RedirectResponse
+    public function index(Request $request): View|RedirectResponse
     {
         $user = $this->provisionedUser();
 
@@ -27,7 +29,7 @@ class HostingServiceController extends Controller
         }
 
         try {
-            $services = $this->reader->hostingServices($user->whmcs_customer_id, 100);
+            $allServices = $this->reader->hostingServices($user->whmcs_customer_id, 100);
             $loadError = false;
         } catch (Throwable $exception) {
             Log::warning('Customer hosting services could not be loaded.', [
@@ -35,11 +37,30 @@ class HostingServiceController extends Controller
                 'exception' => $exception::class,
             ]);
 
-            $services = [];
+            $allServices = [];
             $loadError = true;
         }
 
-        return view('hosting.index', compact('services', 'loadError'));
+        $categories = collect($allServices)
+            ->map(fn (HostingService $service): string => $service->category())
+            ->unique()
+            ->sort(fn (string $a, string $b): int => strnatcasecmp($a, $b))
+            ->values()
+            ->all();
+
+        $requestedCategory = $request->query('category');
+        $selectedCategory = is_string($requestedCategory) && in_array($requestedCategory, $categories, true)
+            ? $requestedCategory
+            : null;
+
+        $services = $selectedCategory === null
+            ? $allServices
+            : array_values(array_filter(
+                $allServices,
+                fn (HostingService $service): bool => $service->category() === $selectedCategory,
+            ));
+
+        return view('hosting.index', compact('services', 'categories', 'selectedCategory', 'loadError'));
     }
 
     public function show(int $service): View|RedirectResponse|Response
