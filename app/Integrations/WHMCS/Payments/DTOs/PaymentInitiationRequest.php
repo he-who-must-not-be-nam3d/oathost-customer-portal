@@ -11,5 +11,6 @@ final readonly class PaymentInitiationRequest
         public string $returnUrl,
         public string $cancelUrl,
         public string $idempotencyKey,
+        public ?string $phone = null,
     ) {}
 }

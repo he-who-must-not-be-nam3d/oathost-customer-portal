@@ -7,6 +7,8 @@
         $invoice->isOutstanding() => 'amber',
         default => 'slate',
     };
+    $singleGateway = ! $methodsError && $invoice->isOutstanding() && count($methods) === 1;
+    $singleGatewayCspNonce = $singleGateway ? \Illuminate\Support\Facades\Vite::cspNonce() : null;
 @endphp
 
 <x-layouts::portal :title="'Pay invoice '.($invoice->number ?: '#'.$invoice->id)">
@@ -45,13 +47,19 @@
     </div>
 
     @if ($invoice->isOutstanding())
-        <x-ui.card title="Payment options" description="Choose an available payment method to continue.">
+        <x-ui.card
+            :title="$singleGateway ? 'Continue to '.$methods[0]->displayName : 'Payment options'"
+            :description="$singleGateway ? 'Your only available payment method is ready. You will be redirected to complete payment.' : 'Choose an available payment method to continue.'"
+        >
             @if ($methodsError)
                 <x-ui.alert tone="warning">Payment options could not be loaded. Please try again later.</x-ui.alert>
             @elseif (count($methods) === 0)
                 <x-ui.empty-state title="No payment options available" description="There are no payment methods available for this invoice right now. Please contact support for assistance." icon="payments" />
             @else
-                <ul class="grid gap-3 sm:grid-cols-2">
+                @if ($singleGateway)
+                    <p class="text-body-sm text-on-surface-variant">Connecting to {{ $methods[0]->displayName }}. If you are not redirected, use the button below.</p>
+                @endif
+                <ul class="grid gap-3 {{ $singleGateway ? '' : 'sm:grid-cols-2' }}">
                     @foreach ($methods as $method)
                         <li class="rounded-md border border-outline-variant bg-surface-container-low p-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -62,7 +70,12 @@
                                     <x-ui.badge tone="green">Available</x-ui.badge>
                                 @endif
                             </div>
-                            <form method="POST" action="{{ route('billing.invoices.pay.initiate', ['invoice' => $invoice->id]) }}" class="mt-3">
+                            <form
+                                method="POST"
+                                action="{{ route('billing.invoices.pay.initiate', ['invoice' => $invoice->id]) }}"
+                                class="mt-3"
+                                @if ($singleGateway) id="single-gateway-payment" @endif
+                            >
                                 @csrf
                                 <input type="hidden" name="gateway" value="{{ $method->module }}">
                                 <x-ui.button type="submit" icon="arrow_forward" icon-position="right">Continue with {{ $method->displayName }}</x-ui.button>
@@ -71,6 +84,11 @@
                     @endforeach
                 </ul>
                 <p class="mt-4 text-body-sm text-on-surface-variant">You may be redirected to your payment provider or shown payment instructions. This page does not collect card or bank details. Invoice status changes only after payment is confirmed.</p>
+                @if ($singleGateway)
+                    <script @if ($singleGatewayCspNonce) nonce="{{ $singleGatewayCspNonce }}" @endif>
+                        document.getElementById('single-gateway-payment')?.requestSubmit();
+                    </script>
+                @endif
             @endif
         </x-ui.card>
     @endif

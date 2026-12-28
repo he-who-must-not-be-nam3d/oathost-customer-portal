@@ -26,6 +26,7 @@ use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentInitiationController;
 use App\Http\Controllers\PaymentReturnController;
+use App\Http\Controllers\PaymentStatusController;
 use App\Http\Controllers\ProvisioningRetryController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SessionController;
@@ -180,9 +181,13 @@ Route::middleware(['auth', 'verified', EnsureAccountSetup::class])->group(functi
         ->whereNumber('invoice')
         ->name('billing.invoices.pay');
     Route::post('/invoices/{invoice}/pay', PaymentInitiationController::class)
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:payment-initiation')
         ->whereNumber('invoice')
         ->name('billing.invoices.pay.initiate');
+    Route::get('/invoices/{invoice}/payment-status', PaymentStatusController::class)
+        ->middleware('throttle:120,1')
+        ->whereNumber('invoice')
+        ->name('billing.invoices.payment-status');
 
     Route::get('/payments', [PaymentController::class, 'index'])
         ->middleware('throttle:30,1')

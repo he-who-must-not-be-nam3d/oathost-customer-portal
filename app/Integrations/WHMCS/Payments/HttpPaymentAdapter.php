@@ -17,14 +17,20 @@ class HttpPaymentAdapter implements PaymentAdapterContract
     {
         $this->assertInitiationRequest($request);
 
-        return PaymentInitiationResult::fromArray($this->send('initiate', [
+        $payload = [
             'invoice_id' => $request->invoiceId,
             'client_id' => $request->clientId,
             'gateway' => $request->gateway,
             'return_url' => $request->returnUrl,
             'cancel_url' => $request->cancelUrl,
             'idempotency_key' => $request->idempotencyKey,
-        ]));
+        ];
+
+        if ($request->phone !== null) {
+            $payload['phone'] = $request->phone;
+        }
+
+        return PaymentInitiationResult::fromArray($this->send('initiate', $payload));
     }
 
     public function status(PaymentStatusRequest $request): PaymentStatusResult
@@ -120,6 +126,7 @@ class HttpPaymentAdapter implements PaymentAdapterContract
             || ! PaymentAction::isValidUrl($request->returnUrl)
             || ! PaymentAction::isValidUrl($request->cancelUrl)
             || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/', $request->idempotencyKey)
+            || ($request->phone !== null && ! preg_match('/^\+?[0-9\s\-()]{7,40}$/', $request->phone))
         ) {
             throw PaymentAdapterException::invalidRequest();
         }

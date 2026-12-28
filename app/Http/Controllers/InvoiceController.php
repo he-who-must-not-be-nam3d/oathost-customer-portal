@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Integrations\WHMCS\DTOs\InvoiceSearchResult;
+use App\Integrations\WHMCS\Payments\PaymentAttemptStore;
 use App\Integrations\WHMCS\WhmcsBillingReader;
 use App\Integrations\WHMCS\WhmcsInvoicePdfReader;
 use App\Models\User;
@@ -26,6 +27,7 @@ class InvoiceController extends Controller
     public function __construct(
         private WhmcsBillingReader $billing,
         private WhmcsInvoicePdfReader $pdfs,
+        private PaymentAttemptStore $attempts,
     ) {}
 
     public function index(Request $request): View|RedirectResponse|JsonResponse
@@ -117,6 +119,7 @@ class InvoiceController extends Controller
 
         return view('billing.invoices.show', [
             'details' => $details,
+            'stkPolling' => $this->attempts->stkPolling($user, $invoice),
         ]);
     }
 

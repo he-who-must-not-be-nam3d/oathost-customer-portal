@@ -47,3 +47,30 @@
 .oathost-button.is-loading:disabled {
     cursor: progress;
 }
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+    }
+
+    #invoice-document {
+        width: 100%;
+        border: 0 !important;
+    }
+
+    #invoice-document * {
+        color: #101a2e !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+    }
+
+    #invoice-document thead,
+    #invoice-document .bg-surface-container-low {
+        background-color: #f0f3f9 !important;
+    }
+
+    #invoice-document .border-outline-variant {
+        border-color: #d3d9e6 !important;
+    }
+}

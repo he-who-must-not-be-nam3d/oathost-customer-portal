@@ -2,7 +2,7 @@
     x-show="mobileNavOpen"
     x-cloak
     id="portal-mobile-nav"
-    class="fixed inset-0 z-50 lg:hidden"
+    class="fixed inset-0 z-50 lg:hidden print:hidden"
     role="dialog"
     aria-modal="true"
     aria-label="Portal navigation"
