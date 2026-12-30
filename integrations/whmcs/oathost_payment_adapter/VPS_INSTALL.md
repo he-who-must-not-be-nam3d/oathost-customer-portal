@@ -78,6 +78,8 @@ PAYMENT_ADAPTER_SECRET=THE_SAME_GENERATED_SHARED_SECRET
 PAYMENT_ADAPTER_ALLOW_HTTP=false
 PAYMENT_ADAPTER_CONNECT_TIMEOUT=5
 PAYMENT_ADAPTER_TIMEOUT=15
+# Optional: restrict Paystack hosted checkout channels, e.g. PAYSTACK_CHANNELS=card
+PAYSTACK_CHANNELS=
 ```
 
 The portal and WHMCS values for the shared secret must match. Keep Paystack and Daraja secret/pass keys only in WHMCS gateway configuration; never put them in the portal `.env` or this package. After changing portal environment values, rebuild Laravel's config cache using the production PHP binary and portal service account.
@@ -86,7 +88,7 @@ Where practical, restrict `api.php` to the portal server's outbound IP. Keep `ca
 
 ## 4. Prepare Paystack, M-Pesa and currency settings
 
-- Confirm the existing WHMCS Paystack gateway module is installed and active at `modules/gateways/paystack.php`. The Oathost package does not replace that module.
+- Confirm the existing WHMCS Paystack gateway module is installed and active at `modules/gateways/paystack.php`. The Oathost package does not replace that module. Optionally set `PAYSTACK_CHANNELS=card` (or a comma-separated/JSON channel list) in the portal `.env` to restrict Paystack checkout channels; leave it blank for Paystack defaults.
 - Confirm the existing custom M-Pesa gateway module (`modules/gateways/mpesa.php` and its callback/status files) is installed and active. The Oathost package does not replace the custom module or its `mod_oathost_mpesa` table.
 - For M-Pesa, configure the module's Daraja `environment`, `activechannel` (`till` or `paybill`), selected channel shortcode/store/passkey settings, `consumerkey`, `consumersecret`, `callbacktoken` and `formsecret`. The portal adapter uses the active channel, Daraja credentials and `callbacktoken`; `formsecret` remains for the custom module's own browser checkout.
 - M-Pesa initiation requires KES invoices and WHMCS clients in `KE`/Kenya. The portal invoice page accepts an editable M-Pesa phone number for the STK Push recipient; the adapter falls back to the WHMCS `phonenumber` when no portal phone is supplied. The adapter rounds the invoice balance up to whole KES. Ensure client country data is maintained in WHMCS.

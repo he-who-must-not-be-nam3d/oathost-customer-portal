@@ -102,6 +102,10 @@ class PaymentInitiationController extends Controller
                 ->withErrors(['gateway' => 'The selected payment method is not available for this invoice.']);
         }
 
+        $paystackChannels = $method->module === 'paystack'
+            ? config('payments.paystack.channels', [])
+            : [];
+
         try {
             $result = $this->adapter->initiate(new PaymentInitiationRequest(
                 invoiceId: $details->invoice->id,
@@ -111,6 +115,7 @@ class PaymentInitiationController extends Controller
                 cancelUrl: route('payments.cancel', ['invoice' => $invoice]),
                 idempotencyKey: (string) Str::uuid(),
                 phone: $phone,
+                channels: is_array($paystackChannels) ? array_values($paystackChannels) : [],
             ));
         } catch (Throwable $exception) {
             $rateLimited = $exception instanceof PaymentAdapterException && $exception->isRateLimited();

@@ -26,10 +26,10 @@
 
         @if ($snapshot && $presentation && $customerSection)
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <x-ui.stat-card label="Hosting services" :value="count($presentation['services']['active']) + count($presentation['services']['suspended']) + count($presentation['services']['other'])" icon="devices" tone="tertiary" :loading="$hostingSection?->status === \App\Enums\SectionStatus::Loading" />
-                <x-ui.stat-card label="Domains" :value="count($presentation['domains'])" icon="domain" tone="secondary" :loading="$domainsSection?->status === \App\Enums\SectionStatus::Loading" />
-                <x-ui.stat-card label="Outstanding invoices" :value="count($presentation['invoices'])" icon="receipt_long" tone="warning" :loading="$invoicesSection?->status === \App\Enums\SectionStatus::Loading" />
-                <x-ui.stat-card label="Support tickets" :value="count($presentation['tickets'])" icon="support_agent" tone="primary" :loading="$ticketsSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card href="{{ route('hosting.index') }}" label="Hosting services" :value="count($presentation['services']['active']) + count($presentation['services']['suspended']) + count($presentation['services']['other'])" icon="devices" tone="tertiary" :loading="$hostingSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card href="{{ route('domains.index') }}" label="Domains" :value="count($presentation['domains'])" icon="domain" tone="secondary" :loading="$domainsSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card href="{{ route('billing.invoices.index') }}" label="Outstanding invoices" :value="count($presentation['invoices'])" icon="receipt_long" tone="warning" :loading="$invoicesSection?->status === \App\Enums\SectionStatus::Loading" />
+                <x-ui.stat-card href="{{ route('support.tickets.index') }}" label="Support tickets" :value="count($presentation['tickets'])" icon="support_agent" tone="primary" :loading="$ticketsSection?->status === \App\Enums\SectionStatus::Loading" />
             </div>
 
             <div class="grid gap-6 lg:grid-cols-3">
@@ -392,7 +392,14 @@
                 </x-ui.card>
             </div>
         @else
-            <x-ui.loading.page />
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                @foreach (['Hosting services', 'Domains', 'Outstanding invoices', 'Support tickets'] as $label)
+                    <x-ui.stat-card :label="$label" value="" loading />
+                @endforeach
+            </div>
+            <x-ui.card>
+                <x-ui.data-section :status="\App\Enums\SectionStatus::Loading" loading-label="Loading dashboard" />
+            </x-ui.card>
         @endif
     @endif
 </div>

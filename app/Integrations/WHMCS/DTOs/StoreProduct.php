@@ -19,6 +19,7 @@ final readonly class StoreProduct
         public array $pricing,
         public array $configOptions,
         public array $customFields,
+        public ?string $groupName = null,
     ) {}
 
     /**
@@ -33,6 +34,27 @@ final readonly class StoreProduct
         }
 
         return $this->pricing['*'] ?? [];
+    }
+
+    public function category(): string
+    {
+        return $this->groupName ?: 'Other';
+    }
+
+    public function withGroupName(?string $groupName): self
+    {
+        return new self(
+            id: $this->id,
+            groupId: $this->groupId,
+            type: $this->type,
+            name: $this->name,
+            description: $this->description,
+            payType: $this->payType,
+            pricing: $this->pricing,
+            configOptions: $this->configOptions,
+            customFields: $this->customFields,
+            groupName: $groupName,
+        );
     }
 
     public function isSharedHosting(): bool

@@ -58,7 +58,7 @@ The M-Pesa adapter lazily creates its own private `mod_oathost_mpesa_attempts` a
 3. The portal discovers active methods from WHMCS `GetPaymentMethods`. The included adapter uses the module slug `banktransfer`; it needs no provider credential or provider callback.
 4. For Paystack, keep the existing `paystack` module active, select test mode for sandbox, and save the matching test keys in WHMCS. The adapter selects `testSecretKey` or `liveSecretKey` from the module's `testMode` setting. Before customer use, complete the Paystack sandbox steps below and set the Paystack dashboard webhook to the public HTTPS add-on callback URL. Never copy provider keys into the portal `.env`.
 5. For M-Pesa, keep the existing custom `mpesa` module active and configured with Daraja `environment`, the selected `activechannel` (`till` or `paybill`) and its shortcode/passkey settings, `consumerkey`, `consumersecret`, `callbacktoken` and `formsecret`. The portal adapter uses the active channel, Daraja credentials and `callbacktoken`; `formsecret` is for the custom module's own browser checkout. Require KES invoices and KE/Kenya clients. The portal invoice page provides an editable M-Pesa phone field for the STK Push recipient; numbers such as `07...` are sanitized and converted to `254...` automatically. The adapter falls back to the WHMCS `phonenumber` only when no portal phone is supplied. Never copy Daraja credentials into the portal `.env`.
-6. For another online gateway, activate/configure its module and store its provider credentials in WHMCS only **after** a matching Oathost adapter is implemented, tested and registered under `integrations/whmcs/oathost_payment_adapter/adapters/{gateway}.php`.
+6. To restrict Paystack to card payments only, set `PAYSTACK_CHANNELS=card` in the portal `.env` and rebuild the Laravel config cache; the portal passes the configured channels in the signed initiation request. For another online gateway, activate/configure its module and store its provider credentials in WHMCS only **after** a matching Oathost adapter is implemented, tested and registered under `integrations/whmcs/oathost_payment_adapter/adapters/{gateway}.php`.
 
 The online adapters use this public callback URL:
 
@@ -96,6 +96,8 @@ PAYMENT_ADAPTER_SECRET=<same-random-secret-as-OATHOST_PAYMENT_ADAPTER_SECRET>
 PAYMENT_ADAPTER_ALLOW_HTTP=false
 PAYMENT_ADAPTER_CONNECT_TIMEOUT=5
 PAYMENT_ADAPTER_TIMEOUT=15
+# Optional comma-separated or JSON list of Paystack channels; blank uses Paystack defaults.
+PAYSTACK_CHANNELS=
 
 # Portal return/cancel route prefixes; keep these defaults.
 PAYMENT_RETURN_PATH=/payments/return
@@ -114,6 +116,7 @@ PAYMENT_CANCEL_PATH=/payments/cancel
 | `PAYMENT_ADAPTER_ALLOW_HTTP=false` | Keep false in production. HTTP is accepted only with `true` in Laravel `local`/`testing`; WHMCS also needs `OATHOST_PAYMENT_ALLOW_HTTP=true` for local development. |
 | `PAYMENT_ADAPTER_CONNECT_TIMEOUT=5` | Maximum seconds to establish the connection to the add-on endpoint. |
 | `PAYMENT_ADAPTER_TIMEOUT=15` | Maximum total duration for the signed adapter request; keep it greater than or equal to the connect timeout. |
+| `PAYSTACK_CHANNELS` | Optional Paystack checkout channels passed to Paystack's transaction initialize API. Use comma-separated values such as `card` (card only), `card,bank_transfer`, or a JSON array such as `["card"]`. Leave blank to use the Paystack account defaults. Common values: `card`, `bank`, `ussd`, `qr`, `mobile_money`, `bank_transfer`. |
 | `PAYMENT_RETURN_PATH=/payments/return` | Portal route prefix sent as the return URL. Laravel appends the invoice ID. Keep the leading slash. |
 | `PAYMENT_CANCEL_PATH=/payments/cancel` | Portal route prefix sent as the cancel URL. Laravel appends the invoice ID. Keep the leading slash. |
 
@@ -147,7 +150,7 @@ Use WHMCS staging or a dedicated test invoice first; do not test a live charge w
 ## 6. Verify Paystack in sandbox before enabling it for customers
 
 1. In WHMCS, set Paystack test mode and test secret/public keys. Use an unpaid test invoice in a Paystack-supported currency.
-2. Ensure the Oathost add-on callback base is publicly reachable by Paystack over HTTPS, and set the Paystack dashboard webhook to `.../callback.php?gateway=paystack`.
+2. Ensure the Oathost add-on callback base is publicly reachable by Paystack over HTTPS, and set the Paystack dashboard webhook to `.../callback.php?gateway=paystack`. If `PAYSTACK_CHANNELS=card` is set, confirm the hosted checkout page offers only card.
 3. Initiate Paystack from the portal, complete a Paystack sandbox payment, and confirm the customer returns to the portal and WHMCS records exactly one transaction.
 4. Retry a webhook delivery and confirm it is acknowledged without a duplicate transaction. Confirm an invalid webhook signature is rejected and an amount/currency mismatch is not recorded.
 5. Test abandoned checkout and confirm the invoice remains unpaid. Separately verify the existing WHMCS client-area Paystack checkout still works with its `/modules/gateways/callback/paystack.php` browser callback.

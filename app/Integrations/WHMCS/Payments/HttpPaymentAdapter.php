@@ -30,6 +30,10 @@ class HttpPaymentAdapter implements PaymentAdapterContract
             $payload['phone'] = $request->phone;
         }
 
+        if ($request->channels !== []) {
+            $payload['channels'] = array_values($request->channels);
+        }
+
         return PaymentInitiationResult::fromArray($this->send('initiate', $payload));
     }
 
@@ -127,9 +131,28 @@ class HttpPaymentAdapter implements PaymentAdapterContract
             || ! PaymentAction::isValidUrl($request->cancelUrl)
             || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/', $request->idempotencyKey)
             || ($request->phone !== null && ! preg_match('/^\+?[0-9\s\-()]{7,40}$/', $request->phone))
+            || ! $this->areValidChannels($request->channels)
         ) {
             throw PaymentAdapterException::invalidRequest();
         }
+    }
+
+    /**
+     * @param  array<int, string>  $channels
+     */
+    private function areValidChannels(array $channels): bool
+    {
+        if (! array_is_list($channels) || count($channels) > 10) {
+            return false;
+        }
+
+        foreach ($channels as $channel) {
+            if (! is_string($channel) || preg_match('/^[a-z][a-z0-9_]{0,31}$/', $channel) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function assertStatusRequest(PaymentStatusRequest $request): void

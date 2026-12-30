@@ -157,9 +157,8 @@ BLADE);
         $this->assertStringContainsString('Total', $table);
         $this->assertStringContainsString('text-right', $table);
         $this->assertStringContainsString('role="status"', $table);
-        $this->assertStringContainsString('data-oathost-loader', $table);
+        $this->assertStringContainsString('animate-pulse', $table);
         $this->assertStringContainsString('<span class="sr-only">Loading invoices</span>', $table);
-        $this->assertStringNotContainsString('animate-pulse', $table);
 
         $page = (string) $this->blade('<x-ui.loading.page label="Preparing your portal" />');
         $this->assertStringContainsString('fixed inset-0', $page);
@@ -189,8 +188,8 @@ BLADE);
 
         $statCard = (string) $this->blade('<x-ui.stat-card label="Services" value="3" loading />');
         $this->assertStringContainsString('Services', $statCard);
-        $this->assertStringContainsString('invisible', $statCard);
-        $this->assertStringContainsString('data-oathost-loader', $statCard);
+        $this->assertStringContainsString('animate-pulse', $statCard);
+        $this->assertStringContainsString('<span class="sr-only">Loading Services</span>', $statCard);
         $this->assertStringContainsString('aria-live="polite"', $statCard);
 
         $loadingTableSection = (string) $this->blade(<<<'BLADE'
@@ -198,12 +197,12 @@ BLADE);
 BLADE);
         $this->assertStringContainsString('Domain', $loadingTableSection);
         $this->assertStringContainsString('Status', $loadingTableSection);
-        $this->assertStringContainsString('data-oathost-loader', $loadingTableSection);
+        $this->assertStringContainsString('animate-pulse', $loadingTableSection);
         $this->assertStringContainsString('<span class="sr-only">Loading domains</span>', $loadingTableSection);
         $this->assertStringNotContainsString('Body', $loadingTableSection);
 
         $loadingCardSection = (string) $this->blade('<x-ui.data-section :status="\App\Enums\SectionStatus::Loading" loading-label="Loading summary"><p>Body</p></x-ui.data-section>');
-        $this->assertStringContainsString('data-oathost-loader', $loadingCardSection);
+        $this->assertStringContainsString('animate-pulse', $loadingCardSection);
         $this->assertStringContainsString('<span class="sr-only">Loading summary</span>', $loadingCardSection);
         $this->assertStringNotContainsString('<p ', $loadingCardSection);
     }

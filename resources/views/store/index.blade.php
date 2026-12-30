@@ -15,12 +15,34 @@
     @elseif (count($products) === 0)
         <x-ui.empty-state title="No products available" description="No hosting plans are available right now." icon="add_shopping_cart" />
     @else
+        @php
+            $filterBase = 'inline-flex h-10 items-center justify-center rounded-full border px-4 font-label text-label-lg transition-colors duration-100 ease-state focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface motion-reduce:transition-none';
+            $filterActive = 'border-transparent bg-primary text-on-primary';
+            $filterInactive = 'border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low';
+        @endphp
+        <nav class="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter products by category">
+            <a
+                href="{{ route('store.index') }}"
+                @class([$filterBase, $selectedCategory === null ? $filterActive : $filterInactive])
+                @if ($selectedCategory === null) aria-current="page" @endif
+            >All</a>
+            @foreach ($categories as $category)
+                <a
+                    href="{{ route('store.index', ['category' => $category]) }}"
+                    @class([$filterBase, $selectedCategory === $category ? $filterActive : $filterInactive])
+                    @if ($selectedCategory === $category) aria-current="page" @endif
+                >{{ $category }}</a>
+            @endforeach
+        </nav>
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             @foreach ($products as $product)
                 @php($prices = $product->purchasePricesFor($currencyCode))
                 <x-ui.card class="flex h-full flex-col">
                     <div>
-                        <p class="font-label text-label-md uppercase tracking-wide text-on-surface-variant">{{ ucfirst($product->type) }}</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <x-ui.badge tone="slate">{{ $product->category() }}</x-ui.badge>
+                            <p class="font-label text-label-md uppercase tracking-wide text-on-surface-variant">{{ ucfirst($product->type) }}</p>
+                        </div>
                         <h2 class="mt-1 font-headline text-title-lg text-on-surface">{{ $product->name }}</h2>
                         @if ($product->description !== '')
                             <p class="mt-2 text-body-sm text-on-surface-variant">{{ $product->description }}</p>

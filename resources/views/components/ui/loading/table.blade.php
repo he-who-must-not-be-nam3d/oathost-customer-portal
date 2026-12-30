@@ -32,21 +32,26 @@
     $columnCount = $normalizedHeadings->count();
 @endphp
 
-<x-ui.table :framed="$framed" {{ $attributes }}>
-    <x-ui.table.head>
-        <x-ui.table.row>
-            @foreach ($normalizedHeadings as $heading)
-                <x-ui.table.heading :align="$heading['align']">{{ $heading['label'] }}</x-ui.table.heading>
-            @endforeach
-        </x-ui.table.row>
-    </x-ui.table.head>
-    <x-ui.table.body>
-        <tr>
-            <td colspan="{{ $columnCount }}" class="p-0">
-                <div class="relative {{ $minHeight }}">
-                    <x-ui.loading.overlay class="rounded-b-md" :size="$size" :label="$label" />
-                </div>
-            </td>
-        </tr>
-    </x-ui.table.body>
-</x-ui.table>
+<div role="status" aria-live="polite" {{ $attributes->merge(['class' => 'relative']) }}>
+    <span class="sr-only">{{ $label }}</span>
+    <x-ui.table :framed="$framed">
+        <x-ui.table.head>
+            <x-ui.table.row>
+                @foreach ($normalizedHeadings as $heading)
+                    <x-ui.table.heading :align="$heading['align']">{{ $heading['label'] }}</x-ui.table.heading>
+                @endforeach
+            </x-ui.table.row>
+        </x-ui.table.head>
+        <x-ui.table.body>
+            @for ($row = 0; $row < 3; $row++)
+                <x-ui.table.row>
+                    @foreach ($normalizedHeadings as $heading)
+                        <x-ui.table.cell :align="$heading['align']">
+                            <x-ui.skeleton class="h-4 {{ $heading['align'] === 'right' ? 'ml-auto w-16' : 'w-full max-w-32' }}" />
+                        </x-ui.table.cell>
+                    @endforeach
+                </x-ui.table.row>
+            @endfor
+        </x-ui.table.body>
+    </x-ui.table>
+</div>

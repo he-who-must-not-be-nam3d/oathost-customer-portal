@@ -20,9 +20,9 @@ All are in the provisioned auth group; numeric parameters are constrained with `
 
 ## Departments and eligibility
 
-`WhmcsSupportReader::departments()` calls `GetSupportDepartments` and filters to IDs in `WHMCS_SUPPORT_DEPARTMENT_IDS` (`config('whmcs.support_department_ids')`). If the env list is empty or invalid, it returns no departments and live ticket creation is intentionally unavailable. This prevents exposing every WHMCS department (including internal ones) and makes ticket eligibility explicit.
+`WhmcsSupportReader::departments()` calls `GetSupportDepartments`. When `WHMCS_SUPPORT_DEPARTMENT_IDS` (`config('whmcs.support_department_ids')`) is populated, it filters to those IDs; when it is empty or unset, all departments returned by WHMCS are available. Use the env list as an optional restriction when internal departments should not be exposed.
 
-Department IDs are always revalidated against this allowlist on submit; client-provided department IDs cannot bypass it.
+Department IDs are always revalidated against the current department list (and the optional allowlist) on submit; client-provided department IDs cannot bypass it.
 
 ## Reading tickets
 
@@ -32,9 +32,9 @@ Department IDs are always revalidated against this allowlist on submit; client-p
 
 ## Opening a ticket
 
-`create` loads allowlisted departments (or `loadError`) and accepts bounded `subject`/`message` query prefills (trimmed, max 200/20000 chars) from service/domain/support CTAs. `store` first re-fetches departments, validates, then calls the reader:
+`create` loads available departments (or `loadError`) and accepts bounded `subject`/`message` query prefills (trimmed, max 200/20000 chars) from service/domain/support CTAs. `store` first re-fetches departments, validates, then calls the reader:
 
-- `department_id`: required integer in the current allowlisted IDs.
+- `department_id`: required integer in the current available department IDs.
 - `subject`: required 4–200 chars.
 - `priority`: `Low`, `Medium`, or `High`.
 - `message`: required 10–20000 chars.
@@ -56,7 +56,7 @@ Attachment upload limits need server configuration (see guide 15): `upload_max_f
 
 ## How to change or extend
 
-- **Departments:** change `WHMCS_SUPPORT_DEPARTMENT_IDS` after confirming the customer-facing IDs; do not remove filtering. Update tests and deployment env.
+- **Departments:** leave `WHMCS_SUPPORT_DEPARTMENT_IDS` blank to show all WHMCS departments, or set it to restrict the customer-facing IDs. Update tests and deployment env.
 - **Add a ticket field/action:** extend DTOs/mapper + views. Any new mutation needs an explicit reader method with ownership check, validation and failure tests. Reopening tickets remains a support-ticket request unless an approved API workflow is implemented.
 - **Change attachment policy:** update controller validation, WHMCS reader handling/tests, PHP upload limits, and docs together. Keep a count cap and size cap; do not trust file extensions alone.
 - **Add notifications for customer replies:** webhook `ticket.customer_replied` may be processed/notified according to `WhmcsEventCatalog`; do not create duplicate ticket records locally.
@@ -70,4 +70,4 @@ Attachment upload limits need server configuration (see guide 15): `upload_max_f
 
 ## Tests
 
-See `tests/Feature/Support/` and `tests/Feature/Integrations/WhmcsSupportReaderTest.php` (or equivalent). Cover allowlisted departments, empty allowlist, validation boundaries, upload MIME/size/count rejection, ticket ownership/foreign null, closed-ticket reply rejection, API error messaging, attachment lookup/stream headers/oversize, and throttles.
+See `tests/Feature/Support/` and `tests/Feature/Integrations/WhmcsSupportReaderTest.php` (or equivalent). Cover optional department restriction, unrestricted default, validation boundaries, upload MIME/size/count rejection, ticket ownership/foreign null, closed-ticket reply rejection, API error messaging, attachment lookup/stream headers/oversize, and throttles.

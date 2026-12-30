@@ -97,7 +97,7 @@ Loaders are overlays with no visible text (labels are screen-reader only). Full-
     <x-ui.loading.overlay class="rounded-md" size="md" label="Loading account summary" />
 </div>
 
-{{-- Table: column names remain, body area is overlaid --}}
+{{-- Table: column names remain, body rows use skeleton placeholders --}}
 <x-ui.loading.table :headings="['Domain', 'Status', 'Registrar']" label="Loading domains" />
 
 {{-- Overlay a populated table body (offset below the 37px header) --}}
@@ -112,7 +112,7 @@ Loaders are overlays with no visible text (labels are screen-reader only). Full-
 - Raw mark: `x-ui.loading.oathost` with `size` (`xs`–`xl`), `label` (null for decorative), `hole` (`card`, `surface`, `surface-low`, `primary`, `error`, `transparent`).
 - `x-ui.loading.page-overlay` is included in the base layout and shows a full-viewport overlay on `oathost:page-loading` events from `resources/js/loading-state.js` (internal links and native form submissions). It clears on `pageshow` or after a 90-second stalled-navigation fallback; `pagehide` cancels the fallback without hiding the overlay.
 - `x-ui.loading.button` forwards to `x-ui.button`; `loading-target` maps to scoped Livewire loading classes. Native submit buttons show the loader automatically.
-- `x-ui.data-section` uses `loading-variant="table"` with `loading-headings` to keep column names, otherwise overlays the content area.
+- `x-ui.data-section` uses `loading-variant="table"` with `loading-headings` to keep column names and render skeleton rows; the card variant renders skeleton lines. `x-ui.stat-card` renders a skeleton value while loading and accepts an optional `href` to make the whole card a link.
 - Add `data-no-page-loading` to download/attachment links so the page overlay does not wait on a file response.
 
 ## Forms

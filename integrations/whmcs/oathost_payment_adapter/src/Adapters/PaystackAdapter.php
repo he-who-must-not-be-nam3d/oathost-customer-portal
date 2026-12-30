@@ -74,7 +74,7 @@ final class PaystackAdapter implements GatewayAdapter, StatusQueryAdapter
 
         $reference = $context->invoiceId.'-'.substr(hash('sha256', $context->idempotencyKey), 0, 24);
 
-        $response = $this->client->request('POST', '/transaction/initialize', $secretKey, [
+        $payload = [
             'amount' => $amount,
             'currency' => $currency,
             'email' => $email,
@@ -86,7 +86,13 @@ final class PaystackAdapter implements GatewayAdapter, StatusQueryAdapter
                 'return_url' => $context->returnUrl,
                 'cancel_url' => $context->cancelUrl,
             ],
-        ]);
+        ];
+
+        if ($context->channels !== []) {
+            $payload['channels'] = array_values($context->channels);
+        }
+
+        $response = $this->client->request('POST', '/transaction/initialize', $secretKey, $payload);
 
         $authorizationUrl = is_string($response['authorization_url'] ?? null)
             ? trim($response['authorization_url'])

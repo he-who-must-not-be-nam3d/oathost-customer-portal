@@ -14,8 +14,14 @@
     @if ($loadingVariant === 'table')
         <x-ui.loading.table :headings="$loadingHeadings" :label="$loadingLabel" />
     @else
-        <div class="relative min-h-40 rounded-md bg-surface-container-low">
-            <x-ui.loading.overlay class="rounded-md" size="md" :label="$loadingLabel" />
+        <div role="status" aria-live="polite" class="min-h-40 rounded-md border border-outline-variant bg-surface-container-low p-5">
+            <span class="sr-only">{{ $loadingLabel }}</span>
+            <div class="space-y-3" aria-hidden="true">
+                <x-ui.skeleton class="h-4 w-1/3" />
+                <x-ui.skeleton class="h-4 w-full" />
+                <x-ui.skeleton class="h-4 w-5/6" />
+                <x-ui.skeleton class="h-4 w-2/3" />
+            </div>
         </div>
     @endif
 @elseif ($empty)

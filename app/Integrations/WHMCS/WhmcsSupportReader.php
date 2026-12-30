@@ -47,7 +47,7 @@ class WhmcsSupportReader
         $allowedIds = config('whmcs.support_department_ids', []);
 
         if (! is_array($allowedIds) || $allowedIds === []) {
-            return [];
+            return $departments;
         }
 
         return array_values(array_filter(

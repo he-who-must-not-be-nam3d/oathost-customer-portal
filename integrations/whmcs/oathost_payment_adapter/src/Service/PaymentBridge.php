@@ -71,6 +71,7 @@ final class PaymentBridge
                 callbackUrl: $callbackUrl,
                 idempotencyKey: $data['idempotency_key'],
                 phone: $data['phone'],
+                channels: $data['channels'],
             );
         } catch (InvalidArgumentException $exception) {
             throw PaymentException::gatewayFailure($exception);
@@ -209,13 +210,14 @@ final class PaymentBridge
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return array{invoice_id: int, client_id: int, gateway: string, return_url: string, cancel_url: string, idempotency_key: string, phone: ?string}
+     * @return array{invoice_id: int, client_id: int, gateway: string, return_url: string, cancel_url: string, idempotency_key: string, phone: ?string, channels: array<int, string>}
      */
     private function parseInitiationPayload(array $payload): array
     {
         $expectedKeys = ['invoice_id', 'client_id', 'gateway', 'return_url', 'cancel_url', 'idempotency_key'];
+        $optionalKeys = ['phone', 'channels'];
 
-        if (array_diff(array_keys($payload), [...$expectedKeys, 'phone']) !== []) {
+        if (array_diff(array_keys($payload), [...$expectedKeys, ...$optionalKeys]) !== []) {
             throw PaymentException::invalidRequest();
         }
 
@@ -226,6 +228,7 @@ final class PaymentBridge
         $cancelUrl = $payload['cancel_url'] ?? null;
         $idempotencyKey = $payload['idempotency_key'] ?? null;
         $phone = $payload['phone'] ?? null;
+        $channels = $payload['channels'] ?? [];
 
         if (
             ! is_int($invoiceId)
@@ -241,8 +244,17 @@ final class PaymentBridge
             || ! is_string($idempotencyKey)
             || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/', $idempotencyKey)
             || ($phone !== null && (! is_string($phone) || ! preg_match('/^\+?[0-9\s\-()]{7,40}$/', trim($phone))))
+            || ! is_array($channels)
+            || ! array_is_list($channels)
+            || count($channels) > 10
         ) {
             throw PaymentException::invalidRequest();
+        }
+
+        foreach ($channels as $channel) {
+            if (! is_string($channel) || preg_match('/^[a-z][a-z0-9_]{0,31}$/', $channel) !== 1) {
+                throw PaymentException::invalidRequest();
+            }
         }
 
         return [
@@ -253,6 +265,7 @@ final class PaymentBridge
             'cancel_url' => $cancelUrl,
             'idempotency_key' => $idempotencyKey,
             'phone' => is_string($phone) ? trim($phone) : null,
+            'channels' => $channels,
         ];
     }
 

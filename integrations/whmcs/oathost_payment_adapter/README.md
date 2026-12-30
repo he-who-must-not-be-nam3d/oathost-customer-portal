@@ -71,7 +71,7 @@ PAYMENT_CANCEL_PATH=/payments/cancel
 
 `adapters/paystack.php` registers `src/Adapters/PaystackAdapter.php` for the existing WHMCS `paystack` gateway module.
 
-- Initiation uses the active WHMCS Paystack configuration (`testMode` and the corresponding secret key), resolves the WHMCS client's email with `GetClientsDetails`, and calls Paystack's `POST /transaction/initialize`. It returns a redirect to Paystack-hosted checkout. Provider keys are never sent to or stored in the portal.
+- Initiation uses the active WHMCS Paystack configuration (`testMode` and the corresponding secret key), resolves the WHMCS client's email with `GetClientsDetails`, and calls Paystack's `POST /transaction/initialize`. It returns a redirect to Paystack-hosted checkout. The signed initiation request may include an optional `channels` list (for example `["card"]`) from portal `PAYSTACK_CHANNELS`; when present it is sent to Paystack to restrict the hosted checkout channels. Provider keys are never sent to or stored in the portal.
 - The payment reference is invoice-scoped and derived from the signed initiation idempotency key. It uses Paystack's documented alphanumeric/hyphen reference character set; signed webhook events with references from the existing WHMCS client-area module are acknowledged and ignored by this adapter.
 - The add-on callback URL is supplied as Paystack's per-transaction `callback_url`. Browser GET returns are verified against Paystack's transaction verification API, then routed back to the portal return/cancel URL carried in verified transaction metadata.
 - Webhook POST requests require a valid `X-Paystack-Signature` HMAC-SHA512 over the exact raw body. `charge.success` is verified again with Paystack before an invoice can be recorded. Other signed event types are acknowledged without recording.
@@ -118,7 +118,8 @@ Provider-specific automated tests and live Paystack checkout/callback verificati
   "gateway": "demo_gateway",
   "return_url": "https://portal.example.com/payments/return/4001",
   "cancel_url": "https://portal.example.com/payments/cancel/4001",
-  "idempotency_key": "invoice-4001-attempt-1"
+  "idempotency_key": "invoice-4001-attempt-1",
+  "channels": ["card"]
 }
 ```
 
@@ -179,7 +180,7 @@ Provider callbacks must not pass through Laravel. WHMCS remains the authority fo
 
 Add adapter files in `adapters/`, one per WHMCS payment gateway slug. Each file must return an object implementing `Oathost\WhmcsPaymentAdapter\Contracts\GatewayAdapter`; optionally implement `StatusQueryAdapter` to answer status queries. See `adapters/README.md` for the contract and safety requirements.
 
-Gateway configuration is read only for active WHMCS gateway modules via `GetPaymentMethods` and `getGatewayVariables()`. Do not read credentials directly from source files or Laravel configuration. For other online providers, do not add an adapter until the corresponding WHMCS module and test credentials are available.
+`PAYSTACK_CHANNELS` in the portal `.env` accepts comma-separated values or a JSON array and is passed to the adapter only for the `paystack` gateway; leave it blank to use Paystack's default channels. Gateway configuration is read only for active WHMCS gateway modules via `GetPaymentMethods` and `getGatewayVariables()`. Do not read credentials directly from source files or Laravel configuration. For other online providers, do not add an adapter until the corresponding WHMCS module and test credentials are available.
 
 ## Payment authority rules
 

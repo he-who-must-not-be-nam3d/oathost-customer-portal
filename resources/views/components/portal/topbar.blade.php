@@ -3,7 +3,7 @@
     $unread = (int) ($notificationUnreadCount ?? 0);
 @endphp
 
-<header class="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-outline-variant bg-surface-container-lowest px-4 sm:px-6 print:hidden">
+<header class="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-outline-variant bg-surface-container-lowest px-4 sm:px-6 print:hidden">
     <div class="flex min-w-0 items-center gap-2">
         @auth
             <button

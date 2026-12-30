@@ -30,7 +30,7 @@ Keep worker timeouts below `REDIS_QUEUE_RETRY_AFTER` (default 240 seconds). WHMC
 | Login/Livewire 419 over local HTTP | `SESSION_SECURE_COOKIE=false` |
 | `/up` returns 503 | Check `storage/logs` for the cause |
 | WHMCS hook returns 503 | Check that `WHMCS_HOOK_SECRET` matches the WHMCS `OATHOST_PORTAL_HOOK_SECRET`, that queue/Redis is healthy, and that the event appears in `whmcs_events` |
-| WHMCS ticket creation has no departments | Set `WHMCS_SUPPORT_DEPARTMENT_IDS` to customer-facing department IDs |
+| WHMCS ticket creation has missing/wrong departments | Leave `WHMCS_SUPPORT_DEPARTMENT_IDS` blank to use all WHMCS departments, or set customer-facing department IDs |
 
 ## Deployment (not yet performed)
 
@@ -77,7 +77,7 @@ server {
 
 Set `CONTENT_SECURITY_POLICY_ENABLED=true` in production (and staging after checking its external hosts). The policy uses a per-response nonce for Vite/Livewire inline bootstrap scripts; Alpine requires `unsafe-eval`, while inline scripts without the nonce remain blocked. Set `TRUSTED_PROXIES` only to known proxy IPs/CIDRs. Keep the application session cookie host-only and use HTTPS end-to-end.
 
-Configure WHMCS only after creating a least-privilege API role and verifying its actions. Configure the API URL/identifier/secret, `WHMCS_HOOK_SECRET`, and `WHMCS_SUPPORT_DEPARTMENT_IDS`. Install `integrations/whmcs/oathost-portal-hook.php` in WHMCS only after defining matching `OATHOST_PORTAL_HOOK_URL` and `OATHOST_PORTAL_HOOK_SECRET` constants. Hook URLs must use HTTPS; local HTTP development may opt in with `OATHOST_PORTAL_HOOK_ALLOW_HTTP` set to `true` in WHMCS `configuration.php` only. Enable `WHMCS_SYNC_ENABLED=true` only after Redis workers and the Laravel scheduler are running. Configure `DNS_PROVIDER` only after selecting and validating a real adapter. Set `PORTAL_EMAIL_NOTIFICATIONS=true` only with a tested production mailer.
+Configure WHMCS only after creating a least-privilege API role and verifying its actions. Configure the API URL/identifier/secret and `WHMCS_HOOK_SECRET`; `WHMCS_SUPPORT_DEPARTMENT_IDS` is optional unless departments need restricting. Install `integrations/whmcs/oathost-portal-hook.php` in WHMCS only after defining matching `OATHOST_PORTAL_HOOK_URL` and `OATHOST_PORTAL_HOOK_SECRET` constants. Hook URLs must use HTTPS; local HTTP development may opt in with `OATHOST_PORTAL_HOOK_ALLOW_HTTP` set to `true` in WHMCS `configuration.php` only. Enable `WHMCS_SYNC_ENABLED=true` only after Redis workers and the Laravel scheduler are running. Configure `DNS_PROVIDER` only after selecting and validating a real adapter. Set `PORTAL_EMAIL_NOTIFICATIONS=true` only with a tested production mailer.
 
 **Release steps:**
 

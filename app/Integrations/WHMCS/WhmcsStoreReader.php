@@ -11,6 +11,7 @@ class WhmcsStoreReader
     public function __construct(
         private WhmcsApiContract $api,
         private WhmcsResponseMapper $mapper,
+        private WhmcsProductGroupReader $groups,
     ) {}
 
     /**
@@ -29,7 +30,15 @@ class WhmcsStoreReader
         $catalog = Cache::remember(
             $this->catalogCacheKey('products'),
             max(30, (int) config('whmcs.store_cache_seconds', 300)),
-            fn (): array => $this->mapper->products($this->api->callOrFail('GetProducts')),
+            function (): array {
+                $products = $this->mapper->products($this->api->callOrFail('GetProducts'));
+                $groupNames = $this->groups->names();
+
+                return array_map(
+                    static fn (StoreProduct $product): StoreProduct => $product->withGroupName($groupNames[$product->groupId] ?? null),
+                    $products,
+                );
+            },
         );
 
         return array_values(array_filter(

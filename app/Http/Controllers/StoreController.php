@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Integrations\WHMCS\DTOs\StoreProduct;
 use App\Integrations\WHMCS\WhmcsDashboardReader;
 use App\Integrations\WHMCS\WhmcsStoreReader;
 use App\Models\User;
@@ -38,7 +39,26 @@ class StoreController extends Controller
             $loadError = true;
         }
 
-        return view('store.index', compact('products', 'currencyCode', 'loadError'));
+        $categories = collect($products)
+            ->map(fn (StoreProduct $product): string => $product->category())
+            ->unique()
+            ->sort(fn (string $a, string $b): int => strnatcasecmp($a, $b))
+            ->values()
+            ->all();
+
+        $requestedCategory = $request->query('category');
+        $selectedCategory = is_string($requestedCategory) && in_array($requestedCategory, $categories, true)
+            ? $requestedCategory
+            : null;
+
+        if ($selectedCategory !== null) {
+            $products = array_values(array_filter(
+                $products,
+                fn (StoreProduct $product): bool => $product->category() === $selectedCategory,
+            ));
+        }
+
+        return view('store.index', compact('products', 'categories', 'selectedCategory', 'currencyCode', 'loadError'));
     }
 
     public function show(Request $request, int $product): View|Response
